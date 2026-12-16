@@ -50,3 +50,13 @@ export function buildWhatsAppUrl(items, total) {
   const message = buildWhatsAppMessage(items, total);
   return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
 }
+
+export function buildSingleProductWhatsAppUrl(product, quantity = 1) {
+  if (!product) return null;
+  const safeQty = Math.max(1, Math.min(99, Math.floor(Number(quantity) || 1)));
+  const unitPrice = Number(product.precio) || 0;
+  return buildWhatsAppUrl(
+    [{ nombre: product.nombre, precio: unitPrice, cantidad: safeQty }],
+    unitPrice * safeQty
+  );
+}

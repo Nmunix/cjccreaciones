@@ -1,12 +1,18 @@
 import { useState } from 'react';
 import { ImageOff } from 'lucide-react';
 
+const SAFE_DATA_IMAGE_RE = /^data:image\/(png|jpeg|webp|gif);base64,[a-z0-9+/=\s]+$/i;
+
 function getSafeImageUrl(rawUrl) {
   if (typeof rawUrl !== 'string') return null;
   const trimmed = rawUrl.trim();
   if (!trimmed) return null;
 
   if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
+    return trimmed;
+  }
+
+  if (SAFE_DATA_IMAGE_RE.test(trimmed)) {
     return trimmed;
   }
 

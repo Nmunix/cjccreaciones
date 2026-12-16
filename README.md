@@ -1,6 +1,18 @@
-# CJC Creaciones — Catálogo Web Minimalista
+# CJC Creaciones — Catálogo Web (SPA)
 
-Catálogo de productos moderno, rápido y adaptable a móviles construido con **React**, **Vite**, **Tailwind CSS v4**, **Lucide React** y **Supabase**, con carrito lateral y envío de pedidos por **WhatsApp**.
+Catálogo de productos moderno, minimalista y adaptable a móviles construido como una **SPA (Single Page Application)** con **React 19**, **React Router 8**, **Vite 8**, **Tailwind CSS v4**, **Lucide React** y **Supabase**, con carrusel hero de destacados, carrito lateral, pedidos por **WhatsApp** y **panel de administración**.
+
+## Funcionalidades
+
+- **Logo oficial SVG** (`src/components/BrandLogo.jsx`) integrado con los colores de marca (`#988BE6` y `#FE7DB6`) y la fuente `Lobster` cargada desde Google Fonts.
+- **Carrusel Hero de destacados:** muestra únicamente los productos marcados como `destacado` desde el panel de administración (con reproducción automática, flechas, indicadores y soporte táctil).
+- **Búsqueda y filtro dropdown:** barra de búsqueda sin distinción de acentos y menú desplegable (`<select>`) de categorías.
+- **Tarjetas del catálogo (2 columnas en móvil, 3 en tablet, 4 en escritorio):** botón **Pedir por WhatsApp** seguido del botón compacto **`+`** (solo ícono) para añadir al carrito.
+- **Navegación SPA independiente:**
+  - `/` — Catálogo principal y carrusel hero.
+  - `/producto/:id` — Página independiente de detalle del producto con selector de cantidad, pedido directo por WhatsApp, añadir al carrito y productos relacionados.
+  - `/admin` — Panel de administración protegido con **Supabase Auth** para crear, editar y eliminar productos, marcar destacados para el hero, subir imágenes a Supabase Storage y administrar categorías.
+- **Carrito lateral persistente** en `localStorage` con checkout estructurado vía `https://wa.me/`.
 
 ## Requisitos
 
@@ -20,18 +32,21 @@ Catálogo de productos moderno, rápido y adaptable a móviles construido con **
    cp .env.example .env
    ```
 
-3. Completa tus variables en `.env`:
+3. Completa tus variables en `.env` (obtén tu **Project URL** y **Publishable key** `sb_publishable_...` en **Supabase → Project Settings → API Keys** o el botón **Connect**):
 
    ```env
    VITE_SUPABASE_URL=https://tu-proyecto.supabase.co
-   VITE_SUPABASE_ANON_KEY=tu-clave-anon-publica
+   VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_tu-clave-publica
    VITE_WHATSAPP_NUMBER=18095551234
    VITE_CURRENCY_SYMBOL=RD$
    ```
 
    También puedes editar el nombre de la tienda, el número de WhatsApp y la moneda en `src/config/store.js`.
 
-4. Asegúrate de que tu tabla `productos` en Supabase exista y tenga lectura pública (RLS `SELECT`). Tienes el script de referencia en `supabase/schema.sql`.
+4. Configura Supabase:
+   - Ejecuta `supabase/schema.sql` en el **SQL Editor** de Supabase (crea/actualiza `productos` con la columna `destacado`, crea `categorias`, habilita RLS, permisos y el bucket público `productos` para imágenes).
+   - En **Supabase → Authentication → Users → Add user**, crea tu usuario administrador (correo y contraseña).
+   - En **Authentication → Sign In / Providers**, **desactiva** el registro público (*Allow new users to sign up*) para que solo tu cuenta pueda acceder al panel `/admin`.
 
 5. Inicia el servidor de desarrollo:
 
@@ -43,4 +58,5 @@ Catálogo de productos moderno, rápido y adaptable a móviles construido con **
 
 - **Build command:** `npm run build`
 - **Build output directory:** `dist`
-- **Environment variables:** añade `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `NODE_VERSION=22` (y opcionalmente `VITE_WHATSAPP_NUMBER` y `VITE_CURRENCY_SYMBOL`).
+- **Environment variables:** añade `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `NODE_VERSION=22` (y opcionalmente `VITE_WHATSAPP_NUMBER` y `VITE_CURRENCY_SYMBOL`).
+- **Rutas SPA:** No agregues un archivo `404.html` en `public/` ni una regla `/* /index.html 200` en `_redirects`; Cloudflare Pages detecta automáticamente la SPA y sirve `index.html` para `/producto/:id` y `/admin`.

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Plus } from 'lucide-react';
-import { formatPrice } from '../utils/format.js';
+import { Check, MessageCircle, Plus } from 'lucide-react';
+import { Link } from 'react-router';
+import { buildSingleProductWhatsAppUrl, formatPrice } from '../utils/format.js';
 import ProductImage from './ProductImage.jsx';
 
-export default function ProductCard({ product, onSelect, onQuickAdd }) {
+export default function ProductCard({ product, onQuickAdd }) {
   const [justAdded, setJustAdded] = useState(false);
   const timerRef = useRef(null);
 
@@ -28,20 +29,22 @@ export default function ProductCard({ product, onSelect, onQuickAdd }) {
     }, 1100);
   }
 
+  const productPath = `/producto/${encodeURIComponent(product.id)}`;
+  const whatsappUrl = buildSingleProductWhatsAppUrl(product, 1);
+
   return (
     <article className="group flex h-full flex-col">
-      <button
-        type="button"
-        onClick={() => onSelect(product)}
+      <Link
+        to={productPath}
         aria-label={`Ver detalles de ${product.nombre}`}
-        className="block aspect-[4/5] w-full overflow-hidden rounded-xl border border-gray-100 bg-[#F9FAFB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111827] focus-visible:ring-offset-2"
+        className="block aspect-[4/5] w-full overflow-hidden rounded-xl border border-gray-100 bg-[#F9FAFB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-lavender focus-visible:ring-offset-2"
       >
         <ProductImage
           src={product.imagen_url}
           alt={product.nombre}
           className="transition-transform duration-500 ease-out group-hover:scale-[1.03]"
         />
-      </button>
+      </Link>
 
       <div className="mt-3 flex flex-1 flex-col">
         {product.categoria && (
@@ -50,39 +53,59 @@ export default function ProductCard({ product, onSelect, onQuickAdd }) {
           </span>
         )}
 
-        <button
-          type="button"
-          onClick={() => onSelect(product)}
-          className="line-clamp-2 rounded-sm text-left text-sm leading-snug font-medium text-[#111827] decoration-gray-300 underline-offset-4 transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111827] focus-visible:ring-offset-2"
+        <Link
+          to={productPath}
+          className="line-clamp-2 rounded-sm text-left text-sm leading-snug font-medium text-[#111827] decoration-brand-lavender/60 underline-offset-4 transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-lavender focus-visible:ring-offset-2"
         >
           {product.nombre}
-        </button>
+        </Link>
 
         <p className="mt-1.5 text-sm font-semibold text-[#111827] tabular-nums">
           {formatPrice(product.precio)}
         </p>
 
-        <div className="mt-auto pt-3">
+        <div className="mt-auto flex items-center gap-1.5 pt-3 sm:gap-2">
+          {whatsappUrl ? (
+            <a
+              href={whatsappUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Pedir ${product.nombre} por WhatsApp`}
+              className="inline-flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#065F46] px-2 text-center text-[11px] leading-[1.15] font-medium text-white transition-colors hover:bg-[#047857] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#065F46] focus-visible:ring-offset-2 sm:px-3 sm:text-xs"
+            >
+              <MessageCircle className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+              <span>Pedir por WhatsApp</span>
+            </a>
+          ) : (
+            <button
+              type="button"
+              disabled
+              className="inline-flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg bg-gray-200 px-2 text-[11px] font-medium text-gray-500"
+            >
+              <MessageCircle className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+              <span>Pedir por WhatsApp</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={handleQuickAdd}
-            aria-label={`Añadir ${product.nombre} al carrito`}
-            className={`inline-flex w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111827] focus-visible:ring-offset-2 sm:text-sm ${
+            title={justAdded ? 'Añadido al carrito' : 'Añadir al carrito'}
+            aria-label={
+              justAdded
+                ? `${product.nombre} añadido al carrito`
+                : `Añadir ${product.nombre} al carrito`
+            }
+            className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111827] focus-visible:ring-offset-2 ${
               justAdded
                 ? 'border-[#111827] bg-[#111827] text-white'
                 : 'border-gray-200 bg-white text-[#111827] hover:border-[#111827] hover:bg-[#111827] hover:text-white'
             }`}
           >
             {justAdded ? (
-              <>
-                <Check className="h-3.5 w-3.5" strokeWidth={2.25} aria-hidden="true" />
-                Añadido
-              </>
+              <Check className="h-4 w-4" strokeWidth={2.25} aria-hidden="true" />
             ) : (
-              <>
-                <Plus className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-                Añadir
-              </>
+              <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
             )}
           </button>
         </div>

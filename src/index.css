@@ -3,6 +3,12 @@
 @theme {
   --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
     Roboto, sans-serif;
+  --color-brand-lavender: #988be6;
+  --color-brand-lavender-dark: #6d5dd3;
+  --color-brand-lavender-soft: #faf9fd;
+  --color-brand-lavender-border: #ece9f9;
+  --color-brand-pink: #fe7db6;
+  --color-brand-pink-soft: #fff1f7;
 }
 
 @layer base {
@@ -14,11 +20,13 @@
   }
 
   button,
-  a {
+  a,
+  select {
     cursor: pointer;
   }
 
-  button:disabled {
+  button:disabled,
+  select:disabled {
     cursor: not-allowed;
   }
 
@@ -27,15 +35,6 @@
     -webkit-appearance: none;
     appearance: none;
   }
-}
-
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
 }
 
 @keyframes fadeIn {

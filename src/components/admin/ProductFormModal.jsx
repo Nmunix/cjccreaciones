@@ -1,0 +1,308 @@
+import { useEffect, useState } from 'react';
+import { ChevronDown, Star, Upload, X } from 'lucide-react';
+import { STORE_CONFIG } from '../../config/store.js';
+import ProductImage from '../ProductImage.jsx';
+
+export default function ProductFormModal({
+  initialProduct,
+  categoryNames,
+  disableFeatured,
+  onClose,
+  onSave,
+  onUploadImage,
+}) {
+  const isEditing = Boolean(initialProduct);
+
+  const [nombre, setNombre] = useState(initialProduct?.nombre ?? '');
+  const [precio, setPrecio] = useState(
+    initialProduct?.precio !== undefined ? String(initialProduct.precio) : ''
+  );
+  const [categoria, setCategoria] = useState(initialProduct?.categoria ?? '');
+  const [imagenUrl, setImagenUrl] = useState(initialProduct?.imagen_url ?? '');
+  const [descripcion, setDescripcion] = useState(initialProduct?.descripcion ?? '');
+  const [destacado, setDestacado] = useState(Boolean(initialProduct?.destacado));
+
+  const [isSaving, setIsSaving] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
+
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    function handleKeyDown(event) {
+      if (event.key === 'Escape' && !isSaving) {
+        onClose();
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isSaving, onClose]);
+
+  const selectableCategories =
+    categoria && !categoryNames.includes(categoria)
+      ? [categoria, ...categoryNames]
+      : categoryNames;
+
+  async function handleFileChange(event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    setErrorMessage('');
+    setIsUploading(true);
+    const result = await onUploadImage(file);
+    setIsUploading(false);
+
+    if (result.error) {
+      setErrorMessage(result.error);
+    } else if (result.url) {
+      setImagenUrl(result.url);
+    }
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setErrorMessage('');
+    setIsSaving(true);
+
+    const result = await onSave({
+      nombre,
+      precio,
+      categoria,
+      imagen_url: imagenUrl,
+      descripcion,
+      destacado,
+    });
+
+    setIsSaving(false);
+
+    if (result?.error) {
+      setErrorMessage(result.error);
+    } else {
+      onClose();
+    }
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="product-form-title"
+    >
+      <div
+        className="animate-fade-in fixed inset-0 bg-black/40 backdrop-blur-[2px]"
+        onClick={() => !isSaving && onClose()}
+        aria-hidden="true"
+      />
+
+      <div className="animate-scale-in relative z-10 flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xl">
+        <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4 sm:px-6">
+          <h2
+            id="product-form-title"
+            className="text-base font-semibold tracking-tight text-[#111827]"
+          >
+            {isEditing ? 'Editar producto' : 'Nuevo producto'}
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={isSaving}
+            aria-label="Cerrar formulario"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-gray-500 transition-colors hover:bg-gray-100 hover:text-[#111827]"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="flex-1 space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
+          <div className="flex flex-col gap-4 sm:flex-row">
+            <div className="h-32 w-28 shrink-0 overflow-hidden rounded-xl border border-gray-200 bg-[#F9FAFB]">
+              <ProductImage src={imagenUrl} alt={nombre || 'Vista previa'} iconClassName="h-6 w-6" />
+            </div>
+
+            <div className="flex-1 space-y-2.5">
+              <label
+                htmlFor="prod-image"
+                className="block text-xs font-medium text-gray-700"
+              >
+                Imagen del producto (URL o subir archivo)
+              </label>
+              <input
+                id="prod-image"
+                type="text"
+                value={imagenUrl}
+                onChange={(event) => setImagenUrl(event.target.value)}
+                placeholder="https://.../imagen.jpg"
+                className="w-full rounded-lg border border-gray-200 bg-[#F9FAFB] px-3 py-2 text-sm text-[#111827] placeholder:text-gray-400 focus:border-brand-lavender focus:bg-white focus:outline-none"
+              />
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-[#111827] transition-colors hover:border-brand-lavender hover:bg-brand-lavender-soft">
+                <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{isUploading ? 'Subiendo imagen...' : 'Subir imagen'}</span>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  disabled={isUploading || isSaving}
+                  onChange={handleFileChange}
+                  className="sr-only"
+                />
+              </label>
+            </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor="prod-name"
+              className="mb-1.5 block text-xs font-medium text-gray-700"
+            >
+              Nombre *
+            </label>
+            <input
+              id="prod-name"
+              type="text"
+              required
+              value={nombre}
+              onChange={(event) => setNombre(event.target.value)}
+              placeholder="Ej. Taza de Cerámica Mate"
+              className="w-full rounded-lg border border-gray-200 bg-[#F9FAFB] px-3.5 py-2.5 text-sm text-[#111827] placeholder:text-gray-400 focus:border-brand-lavender focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="prod-price"
+                className="mb-1.5 block text-xs font-medium text-gray-700"
+              >
+                Precio ({STORE_CONFIG.currencySymbol}) *
+              </label>
+              <input
+                id="prod-price"
+                type="number"
+                required
+                min="0"
+                step="0.01"
+                value={precio}
+                onChange={(event) => setPrecio(event.target.value)}
+                placeholder="1200.00"
+                className="w-full rounded-lg border border-gray-200 bg-[#F9FAFB] px-3.5 py-2.5 text-sm text-[#111827] tabular-nums placeholder:text-gray-400 focus:border-brand-lavender focus:bg-white focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="prod-category"
+                className="mb-1.5 block text-xs font-medium text-gray-700"
+              >
+                Categoría
+              </label>
+              <div className="relative">
+                <select
+                  id="prod-category"
+                  value={categoria}
+                  onChange={(event) => setCategoria(event.target.value)}
+                  className="w-full appearance-none rounded-lg border border-gray-200 bg-[#F9FAFB] py-2.5 pr-9 pl-3.5 text-sm text-[#111827] focus:border-brand-lavender focus:bg-white focus:outline-none"
+                >
+                  <option value="">Sin categoría</option>
+                  {selectableCategories.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-gray-400"
+                  aria-hidden="true"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor="prod-desc"
+              className="mb-1.5 block text-xs font-medium text-gray-700"
+            >
+              Descripción
+            </label>
+            <textarea
+              id="prod-desc"
+              rows={4}
+              value={descripcion}
+              onChange={(event) => setDescripcion(event.target.value)}
+              placeholder="Describe materiales, medidas, detalles y cuidados..."
+              className="w-full resize-y rounded-lg border border-gray-200 bg-[#F9FAFB] px-3.5 py-2.5 text-sm text-[#111827] placeholder:text-gray-400 focus:border-brand-lavender focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          <label
+            className={`flex items-start gap-3 rounded-xl border p-3.5 transition-colors ${
+              destacado
+                ? 'border-brand-lavender bg-brand-lavender-soft'
+                : 'border-gray-200 bg-white'
+            } ${disableFeatured ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
+          >
+            <input
+              type="checkbox"
+              checked={destacado}
+              disabled={disableFeatured}
+              onChange={(event) => setDestacado(event.target.checked)}
+              className="mt-0.5 h-4 w-4 rounded border-gray-300 accent-brand-lavender-dark"
+            />
+            <div className="min-w-0 flex-1">
+              <span className="inline-flex items-center gap-1.5 text-sm font-medium text-[#111827]">
+                <Star
+                  className={`h-3.5 w-3.5 ${
+                    destacado ? 'fill-brand-lavender text-brand-lavender' : 'text-gray-400'
+                  }`}
+                  aria-hidden="true"
+                />
+                Mostrar en el carrusel principal (Hero)
+              </span>
+              <p className="mt-0.5 text-xs text-gray-500">
+                {disableFeatured
+                  ? 'Ejecuta supabase/schema.sql para habilitar la columna "destacado".'
+                  : 'Los productos marcados aparecerán en el carrusel destacado al inicio del catálogo.'}
+              </p>
+            </div>
+          </label>
+
+          {errorMessage && (
+            <p
+              role="alert"
+              className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
+            >
+              {errorMessage}
+            </p>
+          )}
+
+          <div className="flex items-center justify-end gap-2.5 border-t border-gray-100 pt-4">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={isSaving}
+              className="rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:border-gray-300 hover:bg-[#F9FAFB]"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              disabled={isSaving || isUploading}
+              className="rounded-lg bg-[#111827] px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-[#1F2937] disabled:opacity-60"
+            >
+              {isSaving
+                ? 'Guardando...'
+                : isEditing
+                  ? 'Guardar cambios'
+                  : 'Crear producto'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

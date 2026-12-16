@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { MessageCircle, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
+import { Link } from 'react-router';
 import { buildWhatsAppUrl, formatPrice } from '../utils/format.js';
 import ProductImage from './ProductImage.jsx';
 
@@ -63,7 +64,7 @@ export default function CartDrawer({
             type="button"
             onClick={onClose}
             aria-label="Cerrar carrito"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-gray-500 transition-colors hover:bg-gray-100 hover:text-[#111827] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111827]"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-gray-500 transition-colors hover:bg-gray-100 hover:text-[#111827] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-lavender"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -71,7 +72,7 @@ export default function CartDrawer({
 
         {items.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
-            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-[#F9FAFB] text-gray-400">
+            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-brand-lavender-soft text-brand-lavender">
               <ShoppingBag className="h-5 w-5" strokeWidth={1.5} aria-hidden="true" />
             </div>
             <p className="text-sm font-medium text-[#111827]">
@@ -83,7 +84,7 @@ export default function CartDrawer({
             <button
               type="button"
               onClick={onClose}
-              className="mt-6 rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-[#111827] transition-colors hover:border-[#111827] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111827] focus-visible:ring-offset-2"
+              className="mt-6 rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-[#111827] transition-colors hover:border-[#111827] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-lavender focus-visible:ring-offset-2"
             >
               Explorar catálogo
             </button>
@@ -93,27 +94,36 @@ export default function CartDrawer({
             <ul className="flex-1 divide-y divide-gray-100 overflow-y-auto px-5 sm:px-6">
               {items.map((item) => {
                 const lineSubtotal = (Number(item.precio) || 0) * item.cantidad;
+                const productPath = `/producto/${encodeURIComponent(item.id)}`;
 
                 return (
                   <li key={item.id} className="flex gap-4 py-5">
-                    <div className="h-24 w-20 shrink-0 overflow-hidden rounded-lg border border-gray-100 bg-[#F9FAFB]">
+                    <Link
+                      to={productPath}
+                      onClick={onClose}
+                      className="h-24 w-20 shrink-0 overflow-hidden rounded-lg border border-gray-100 bg-[#F9FAFB]"
+                    >
                       <ProductImage
                         src={item.imagen_url}
                         alt={item.nombre}
                         iconClassName="h-5 w-5"
                       />
-                    </div>
+                    </Link>
 
                     <div className="flex min-w-0 flex-1 flex-col">
                       <div className="flex items-start justify-between gap-2">
-                        <h3 className="line-clamp-2 text-sm leading-snug font-medium text-[#111827]">
+                        <Link
+                          to={productPath}
+                          onClick={onClose}
+                          className="line-clamp-2 text-sm leading-snug font-medium text-[#111827] hover:underline"
+                        >
                           {item.nombre}
-                        </h3>
+                        </Link>
                         <button
                           type="button"
                           onClick={() => onRemoveItem(item.id)}
                           aria-label={`Eliminar ${item.nombre} del carrito`}
-                          className="shrink-0 rounded-md p-1 text-gray-400 transition-colors hover:bg-gray-100 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111827]"
+                          className="shrink-0 rounded-md p-1 text-gray-400 transition-colors hover:bg-gray-100 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-lavender"
                         >
                           <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                         </button>
@@ -130,7 +140,7 @@ export default function CartDrawer({
                             onClick={() => onUpdateQuantity(item.id, -1)}
                             disabled={item.cantidad <= 1}
                             aria-label={`Restar una unidad de ${item.nombre}`}
-                            className="inline-flex h-7 w-7 items-center justify-center text-[#111827] transition-colors hover:bg-[#F9FAFB] disabled:text-gray-300 disabled:hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111827] focus-visible:ring-inset"
+                            className="inline-flex h-7 w-7 items-center justify-center text-[#111827] transition-colors hover:bg-[#F9FAFB] disabled:text-gray-300 disabled:hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-lavender focus-visible:ring-inset"
                           >
                             <Minus className="h-3 w-3" aria-hidden="true" />
                           </button>
@@ -144,7 +154,7 @@ export default function CartDrawer({
                             onClick={() => onUpdateQuantity(item.id, 1)}
                             disabled={item.cantidad >= 99}
                             aria-label={`Sumar una unidad de ${item.nombre}`}
-                            className="inline-flex h-7 w-7 items-center justify-center text-[#111827] transition-colors hover:bg-[#F9FAFB] disabled:text-gray-300 disabled:hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111827] focus-visible:ring-inset"
+                            className="inline-flex h-7 w-7 items-center justify-center text-[#111827] transition-colors hover:bg-[#F9FAFB] disabled:text-gray-300 disabled:hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-lavender focus-visible:ring-inset"
                           >
                             <Plus className="h-3 w-3" aria-hidden="true" />
                           </button>
