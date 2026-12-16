@@ -106,28 +106,5 @@ create policy "Admin eliminar categorías"
   to authenticated
   using (true);
 
--- 5. Bucket público opcional para subir imágenes desde el panel de administración
-insert into storage.buckets (id, name, public)
-values ('productos', 'productos', true)
-on conflict (id) do nothing;
-
-drop policy if exists "Lectura pública imágenes productos" on storage.objects;
-create policy "Lectura pública imágenes productos"
-  on storage.objects
-  for select
-  to anon, authenticated
-  using (bucket_id = 'productos');
-
-drop policy if exists "Admin subir imágenes productos" on storage.objects;
-create policy "Admin subir imágenes productos"
-  on storage.objects
-  for insert
-  to authenticated
-  with check (bucket_id = 'productos');
-
-drop policy if exists "Admin eliminar imágenes productos" on storage.objects;
-create policy "Admin eliminar imágenes productos"
-  on storage.objects
-  for delete
-  to authenticated
-  using (bucket_id = 'productos');
+-- Las imágenes se almacenan en Cloudinary; productos.imagen_url guarda la URL segura.
+-- Configura un upload preset unsigned en Cloudinary para permitir subidas desde el navegador.

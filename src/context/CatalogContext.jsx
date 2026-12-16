@@ -5,8 +5,9 @@ import { normalizeText } from '../utils/format.js';
 
 const DEMO_PRODUCTS_KEY = 'cjc_demo_products_v1';
 const DEMO_CATEGORIES_KEY = 'cjc_demo_categories_v1';
-const STORAGE_BUCKET = 'productos';
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const CLOUDINARY_CLOUD_NAME = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME?.trim();
+const CLOUDINARY_UPLOAD_PRESET = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET?.trim();
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const MAX_DEMO_IMAGE_BYTES = 450 * 1024;
 
 const CatalogContext = createContext(null);
@@ -617,51 +618,43 @@ export function CatalogProvider({ children }) {
       return { error: 'Solo se permiten imágenes PNG, JPG, WEBP o GIF.' };
     }
 
-    if (!isSupabaseConfigured || !supabase) {
-      if (file.size > MAX_DEMO_IMAGE_BYTES) {
+    if (!CLOUDINARY_CLOUD_NAME || !CLOUDINARY_UPLOAD_PRESET) {
+      if (isSupabaseConfigured) {
         return {
-          error:
-            'En modo demostración la imagen debe pesar menos de 450 KB (o pega una URL). Con Supabase Storage puedes subir hasta 5 MB.',
+          error: 'Configura VITE_CLOUDINARY_CLOUD_NAME y VITE_CLOUDINARY_UPLOAD_PRESET para subir imágenes a Cloudinary.',
         };
       }
+      if (file.size > MAX_DEMO_IMAGE_BYTES) {
+        return { error: 'En modo demostración la imagen debe pesar menos de 450 KB (o pega una URL). Configura Cloudinary para subir archivos mayores.' };
+      }
       try {
-        const dataUrl = await fileToDataUrl(file);
-        return { url: dataUrl, error: null };
+        return { url: await fileToDataUrl(file), error: null };
       } catch (err) {
         return { error: err.message };
       }
     }
 
     if (file.size > MAX_IMAGE_BYTES) {
-      return { error: 'La imagen no debe superar los 5 MB.' };
+      return { error: 'La imagen no debe superar los 10 MB.' };
     }
 
-    const extMap = {
-      'image/png': 'png',
-      'image/jpeg': 'jpg',
-      'image/webp': 'webp',
-      'image/gif': 'gif',
-    };
-    const ext = extMap[file.type] || 'jpg';
-    const filePath = `${generateLocalId('img')}.${ext}`;
-
-    const { error: uploadError } = await supabase.storage
-      .from(STORAGE_BUCKET)
-      .upload(filePath, file, { contentType: file.type, upsert: false });
-
-    if (uploadError) {
-      const msg = String(uploadError.message ?? '');
-      if (msg.toLowerCase().includes('bucket') && msg.toLowerCase().includes('not found')) {
-        return {
-          error:
-            'No existe el bucket "productos" en Supabase Storage. Ejecuta supabase/schema.sql o pega una URL de imagen.',
-        };
+    try {
+      const body = new FormData();
+      body.append('file', file);
+      body.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
+      const response = await fetch(
+        `https://api.cloudinary.com/v1_1/${encodeURIComponent(CLOUDINARY_CLOUD_NAME)}/image/upload`,
+        { method: 'POST', body }
+      );
+      const result = await response.json();
+      if (!response.ok) {
+        return { error: result?.error?.message || 'Cloudinary no pudo subir la imagen. Revisa el upload preset.' };
       }
-      return { error: msg || 'No se pudo subir la imagen.' };
+      if (!result.secure_url) return { error: 'Cloudinary no devolvió una URL segura para la imagen.' };
+      return { url: result.secure_url, error: null };
+    } catch {
+      return { error: 'No se pudo conectar con Cloudinary. Revisa tu conexión y la configuración.' };
     }
-
-    const { data } = supabase.storage.from(STORAGE_BUCKET).getPublicUrl(filePath);
-    return { url: data.publicUrl, error: null };
   }, []);
 
   const resetDemoData = useCallback(() => {

@@ -4,14 +4,14 @@ Catálogo de productos moderno, minimalista y adaptable a móviles construido co
 
 ## Funcionalidades
 
-- **Logo oficial SVG** (`src/components/BrandLogo.jsx`) integrado con los colores de marca (`#988BE6` y `#FE7DB6`) y la fuente `Lobster` cargada desde Google Fonts.
+- **Logo oficial SVG** (`src/components/BrandLogo.jsx`) integrado con los colores de marca (`#988BE6` y `#FE7DB6`) y el logotipo vectorial.
 - **Carrusel Hero de destacados:** muestra únicamente los productos marcados como `destacado` desde el panel de administración (con reproducción automática, flechas, indicadores y soporte táctil).
 - **Búsqueda y filtro dropdown:** barra de búsqueda sin distinción de acentos y menú desplegable (`<select>`) de categorías.
 - **Tarjetas del catálogo (2 columnas en móvil, 3 en tablet, 4 en escritorio):** botón **Pedir por WhatsApp** seguido del botón compacto **`+`** (solo ícono) para añadir al carrito.
 - **Navegación SPA independiente:**
   - `/` — Catálogo principal y carrusel hero.
   - `/producto/:id` — Página independiente de detalle del producto con selector de cantidad, pedido directo por WhatsApp, añadir al carrito y productos relacionados.
-  - `/admin` — Panel de administración protegido con **Supabase Auth** para crear, editar y eliminar productos, marcar destacados para el hero, subir imágenes a Supabase Storage y administrar categorías.
+  - `/admin` — Panel de administración protegido con **Supabase Auth** para crear, editar y eliminar productos, marcar destacados para el hero, subir imágenes a Cloudinary y administrar categorías.
 - **Carrito lateral persistente** en `localStorage` con checkout estructurado vía `https://wa.me/`.
 
 ## Requisitos
@@ -37,6 +37,8 @@ Catálogo de productos moderno, minimalista y adaptable a móviles construido co
    ```env
    VITE_SUPABASE_URL=https://tu-proyecto.supabase.co
    VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_tu-clave-publica
+VITE_CLOUDINARY_CLOUD_NAME=tu-cloud-name
+VITE_CLOUDINARY_UPLOAD_PRESET=tu-upload-preset
    VITE_WHATSAPP_NUMBER=18095551234
    VITE_CURRENCY_SYMBOL=RD$
    ```
@@ -44,7 +46,8 @@ Catálogo de productos moderno, minimalista y adaptable a móviles construido co
    También puedes editar el nombre de la tienda, el número de WhatsApp y la moneda en `src/config/store.js`.
 
 4. Configura Supabase:
-   - Ejecuta `supabase/schema.sql` en el **SQL Editor** de Supabase (crea/actualiza `productos` con la columna `destacado`, crea `categorias`, habilita RLS, permisos y el bucket público `productos` para imágenes).
+   - Ejecuta `supabase/schema.sql` en el **SQL Editor** de Supabase (crea/actualiza `productos` con la columna `destacado`, crea `categorias`, habilita RLS, permisos para el catálogo (las imágenes se gestionan en Cloudinary)).
+   - En **Cloudinary → Settings → Upload → Upload presets**, crea un preset de subida con modo **Unsigned**. Copia el cloud name y el nombre del preset a las variables indicadas. Las imágenes se suben directamente a Cloudinary y `productos.imagen_url` guarda su URL segura. Nunca pongas una API secret en variables `VITE_`.
    - En **Supabase → Authentication → Users → Add user**, crea tu usuario administrador (correo y contraseña).
    - En **Authentication → Sign In / Providers**, **desactiva** el registro público (*Allow new users to sign up*) para que solo tu cuenta pueda acceder al panel `/admin`.
 
@@ -58,5 +61,5 @@ Catálogo de productos moderno, minimalista y adaptable a móviles construido co
 
 - **Build command:** `npm run build`
 - **Build output directory:** `dist`
-- **Environment variables:** añade `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `NODE_VERSION=22` (y opcionalmente `VITE_WHATSAPP_NUMBER` y `VITE_CURRENCY_SYMBOL`).
+- **Environment variables:** añade `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_CLOUDINARY_CLOUD_NAME`, `VITE_CLOUDINARY_UPLOAD_PRESET`, `NODE_VERSION=22` (y opcionalmente `VITE_WHATSAPP_NUMBER` y `VITE_CURRENCY_SYMBOL`).
 - **Rutas SPA:** No agregues un archivo `404.html` en `public/` ni una regla `/* /index.html 200` en `_redirects`; Cloudflare Pages detecta automáticamente la SPA y sirve `index.html` para `/producto/:id` y `/admin`.

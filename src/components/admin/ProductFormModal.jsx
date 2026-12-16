@@ -130,7 +130,7 @@ export default function ProductFormModal({
                 htmlFor="prod-image"
                 className="block text-xs font-medium text-gray-700"
               >
-                Imagen del producto (URL o subir archivo)
+                Imagen del producto (URL o subir a Cloudinary)
               </label>
               <input
                 id="prod-image"
