@@ -26,8 +26,8 @@ export default function CatalogFilters({
             type="search"
             value={searchQuery}
             onChange={(event) => onSearchChange(event.target.value)}
-            placeholder="Buscar por nombre..."
-            aria-label="Buscar productos por nombre"
+            placeholder="Buscar por nombre o descripción..."
+            aria-label="Buscar productos por nombre o descripción"
             className="w-full rounded-lg border border-gray-200 bg-[#F9FAFB] py-2.5 pr-9 pl-10 text-sm text-[#111827] placeholder:text-gray-400 transition-colors focus:border-brand-lavender focus:bg-white focus:outline-none"
           />
           {searchQuery && (

@@ -74,7 +74,10 @@ export default function CatalogPage({
       if (!matchesCategory) return false;
       if (!query) return true;
 
-      return normalizeText(product.nombre).includes(query);
+      return (
+        normalizeText(product.nombre).includes(query) ||
+        normalizeText(product.descripcion).includes(query)
+      );
     });
   }, [products, searchQuery, activeCategory]);
 
