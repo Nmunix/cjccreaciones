@@ -31,6 +31,7 @@ export default function ProductImage({
   className = '',
   iconClassName = 'h-7 w-7',
   loading = 'lazy',
+  fetchPriority,
   width = null,
 }) {
   const [failedSrc, setFailedSrc] = useState(null);
@@ -55,6 +56,7 @@ export default function ProductImage({
       src={safeSrc}
       alt={alt}
       loading={loading}
+      fetchPriority={fetchPriority}
       decoding="async"
       onError={() => setFailedSrc(safeSrc)}
       className={`h-full w-full object-cover ${className}`}

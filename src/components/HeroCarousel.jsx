@@ -91,6 +91,7 @@ export default function HeroCarousel({ slides = [] }) {
                 src={slide.imagen_url}
                 alt={slide.nombre}
                 loading={index === 0 ? 'eager' : 'lazy'}
+                fetchPriority={index === 0 ? 'high' : 'auto'}
                 iconClassName="h-10 w-10"
                 className="transition-transform duration-700 ease-out hover:scale-[1.03]"
               />
