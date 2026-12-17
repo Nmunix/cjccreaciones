@@ -6,10 +6,10 @@ import ProductImage from '../components/ProductImage.jsx';
 import { STORE_CONFIG } from '../config/store.js';
 import { useCatalog } from '../context/CatalogContext.jsx';
 import { getProductPath, getProductSlug, getProductPublicToken } from '../utils/productUrl.js';
+import { getProductRecommendations } from '../utils/recommendations.js';
 import {
   buildSingleProductWhatsAppUrl,
   formatPrice,
-  normalizeText,
 } from '../utils/format.js';
 
 function ProductDetailSkeleton() {
@@ -155,18 +155,10 @@ export default function ProductDetailPage({ onAddToCart, onQuickAdd }) {
     [products, slug]
   );
 
-  const relatedProducts = useMemo(() => {
-    if (!product) return [];
-    const others = products.filter((item) => String(item.id) !== String(product.id));
-    const sameCategory = product.categoria
-      ? others.filter(
-          (item) =>
-            normalizeText(item.categoria) === normalizeText(product.categoria)
-        )
-      : [];
-    const rest = others.filter((item) => !sameCategory.includes(item));
-    return [...sameCategory, ...rest].slice(0, 4);
-  }, [products, product]);
+  const relatedProducts = useMemo(
+    () => getProductRecommendations(product, products, 4),
+    [products, product]
+  );
 
   if (product && slug !== getProductSlug(product)) {
     return <Navigate to={getProductPath(product)} replace />;
