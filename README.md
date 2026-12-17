@@ -4,7 +4,7 @@ Catálogo de productos moderno, minimalista y adaptable a móviles construido co
 
 ## Funcionalidades
 
-- **Logo oficial SVG** (`src/components/BrandLogo.jsx`) integrado con los colores de marca (`#988BE6` y `#FE7DB6`) y el logotipo vectorial.
+- **Logo oficial SVG** (`public/BrandLogo.svg`) integrado con los colores de marca (`#988BE6` y `#FE7DB6`) y el logotipo vectorial.
 - **Carrusel Hero de destacados:** muestra únicamente los productos marcados como `destacado` desde el panel de administración (con reproducción automática, flechas, indicadores y soporte táctil).
 - **Búsqueda y filtro dropdown:** barra de búsqueda sin distinción de acentos y menú desplegable (`<select>`) de categorías.
 - **Tarjetas del catálogo (2 columnas en móvil, 3 en tablet, 4 en escritorio):** botón **Pedir por WhatsApp** seguido del botón compacto **`+`** (solo ícono) para añadir al carrito.
@@ -12,7 +12,7 @@ Catálogo de productos moderno, minimalista y adaptable a móviles construido co
   - `/` — Catálogo principal y carrusel hero.
   - `/producto/:slug` — Página independiente con slug legible del nombre y sufijo opaco estable; el ID numérico de Supabase no se expone. Enlaces antiguos por ID redirigen al slug canónico.
 - **Productos recomendados:** ordena artículos relacionados por categoría, términos compartidos en nombre/descripción y cercanía de precio; usa solo los productos del catálogo (no requiere un servicio externo ni IA).
-- **Sección de servicios** debajo del catálogo, con ejemplos editables en `src/data/services.js` y consultas individuales por WhatsApp (sin precios inventados).
+- **Sección de servicios** debajo del catálogo con cards de imagen, precio opcional, descripción y consulta por WhatsApp; se administra desde su propia pestaña en `/admin`.
   - `/admin` — Panel de administración protegido con **Supabase Auth** para crear, editar y eliminar productos, marcar destacados para el hero, subir imágenes a Cloudinary y administrar categorías.
 - **Carrito lateral persistente** en `localStorage` con checkout estructurado vía `https://wa.me/` y apertura animada.
 - **Transiciones sutiles entre rutas** con respeto a `prefers-reduced-motion`; tipografía de sistema para evitar solicitudes externas de fuentes.
@@ -49,7 +49,7 @@ VITE_CLOUDINARY_UPLOAD_PRESET=tu-upload-preset
    También puedes editar el nombre de la tienda, el número de WhatsApp y la moneda en `src/config/store.js`.
 
 4. Configura Supabase:
-   - Ejecuta `supabase/schema.sql` en el **SQL Editor** de Supabase (crea/actualiza `productos` con la columna `destacado`, crea `categorias`, habilita RLS, permisos para el catálogo (las imágenes se gestionan en Cloudinary)).
+   - Ejecuta `supabase/schema.sql` en el **SQL Editor** de Supabase (crea/actualiza `productos` con la columna `destacado`, crea `categorias` y `servicios`, habilita RLS y permisos para los datos del catálogo; las imágenes se gestionan en Cloudinary).
    - En **Cloudinary → Settings → Upload → Upload presets**, crea un preset de subida con modo **Unsigned**. Restringe formatos a JPG/PNG/WEBP/GIF, fija un tamaño máximo (el cliente limita 10 MB), asigna una carpeta dedicada y desactiva sobrescrituras. Copia el cloud name y nombre del preset a las variables indicadas. Las imágenes se suben directamente a Cloudinary y `productos.imagen_url` guarda su URL segura. Nunca pongas una API secret en variables `VITE_`.
    - En **Supabase → Authentication → Users → Add user**, crea tu usuario administrador (correo y contraseña).
    - En **Authentication → Sign In / Providers**, **desactiva** el registro público (*Allow new users to sign up*) y crea solo las cuentas de administrador necesarias. La política RLS actual permite escritura a usuarios autenticados; no añadas cuentas que no deban administrar el catálogo.

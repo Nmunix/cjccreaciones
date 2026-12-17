@@ -4,6 +4,7 @@ import CartDrawer from './components/CartDrawer.jsx';
 import Footer from './components/Footer.jsx';
 import Header from './components/Header.jsx';
 import { CatalogProvider } from './context/CatalogContext.jsx';
+import { ServicesProvider } from './context/ServicesContext.jsx';
 import { useCart } from './hooks/useCart.js';
 import CatalogPage, { ALL_CATEGORY } from './pages/CatalogPage.jsx';
 import ProductDetailPage from './pages/ProductDetailPage.jsx';
@@ -59,6 +60,7 @@ export default function App() {
 
   return (
     <CatalogProvider>
+      <ServicesProvider>
       <ScrollToTop />
       <div className="flex min-h-dvh flex-col bg-white text-[#111827]">
         <Header
@@ -121,6 +123,7 @@ export default function App() {
           onClearCart={clearCart}
         />
       </div>
+      </ServicesProvider>
     </CatalogProvider>
   );
 }

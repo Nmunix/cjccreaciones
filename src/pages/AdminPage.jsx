@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  BriefcaseBusiness,
   Check,
   Info,
   LogOut,
@@ -18,9 +19,11 @@ import { Link } from 'react-router';
 import AdminLogin from '../components/admin/AdminLogin.jsx';
 import CategoriesManager from '../components/admin/CategoriesManager.jsx';
 import ProductFormModal from '../components/admin/ProductFormModal.jsx';
+import ServicesManager from '../components/admin/ServicesManager.jsx';
 import ProductImage from '../components/ProductImage.jsx';
 import { STORE_CONFIG } from '../config/store.js';
 import { useCatalog } from '../context/CatalogContext.jsx';
+import { useServices } from '../context/ServicesContext.jsx';
 import { supabase } from '../lib/supabase.js';
 import { formatPrice, normalizeText } from '../utils/format.js';
 import { getProductPath } from '../utils/productUrl.js';
@@ -44,6 +47,16 @@ export default function AdminPage() {
     uploadProductImage,
     resetDemoData,
   } = useCatalog();
+  const {
+    services,
+    isLoading: isServicesLoading,
+    error: servicesError,
+    createService,
+    updateService,
+    deleteService,
+    reloadServices,
+    resetDemoServices,
+  } = useServices();
 
   const [session, setSession] = useState(null);
   const [isCheckingAuth, setIsCheckingAuth] = useState(!isDemoMode);
@@ -183,7 +196,7 @@ export default function AdminPage() {
             Panel de administración
           </h1>
           <p className="mt-1 text-sm text-gray-500">
-            Gestiona productos, categorías y los artículos destacados del carrusel hero.
+            Gestiona productos, servicios, categorías y artículos destacados del carrusel.
           </p>
         </div>
 
@@ -201,6 +214,7 @@ export default function AdminPage() {
               type="button"
               onClick={() => {
                 resetDemoData();
+                resetDemoServices();
                 showFeedback('success', 'Datos de ejemplo restaurados.');
               }}
               className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3.5 py-2 text-xs font-medium text-gray-600 transition-colors hover:bg-[#F9FAFB] sm:text-sm"
@@ -261,7 +275,7 @@ export default function AdminPage() {
         </div>
       )}
 
-      <div className="mb-6 grid grid-cols-3 gap-3 sm:gap-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
         <div className="rounded-xl border border-gray-200 bg-white p-4">
           <p className="text-xs text-gray-500">Productos</p>
           <p className="mt-1 text-xl font-semibold text-[#111827] tabular-nums sm:text-2xl">
@@ -278,6 +292,12 @@ export default function AdminPage() {
           <p className="text-xs text-gray-500">Categorías</p>
           <p className="mt-1 text-xl font-semibold text-[#111827] tabular-nums sm:text-2xl">
             {categories.length}
+          </p>
+        </div>
+        <div className="rounded-xl border border-gray-200 bg-white p-4">
+          <p className="text-xs text-gray-500">Servicios</p>
+          <p className="mt-1 text-xl font-semibold text-[#111827] tabular-nums sm:text-2xl">
+            {services.length}
           </p>
         </div>
       </div>
@@ -303,7 +323,7 @@ export default function AdminPage() {
       <div
         role="tablist"
         aria-label="Secciones de administración"
-        className="mb-6 flex gap-2 border-b border-gray-100 pb-3"
+        className="mb-6 flex flex-wrap gap-2 border-b border-gray-100 pb-3"
       >
         <button
           type="button"
@@ -333,6 +353,21 @@ export default function AdminPage() {
         >
           <Tag className="h-4 w-4" aria-hidden="true" />
           Categorías
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'servicios'}
+          onClick={() => setActiveTab('servicios')}
+          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
+            activeTab === 'servicios'
+              ? 'bg-[#111827] text-white'
+              : 'text-gray-600 hover:bg-[#F9FAFB] hover:text-[#111827]'
+          }`}
+        >
+          <BriefcaseBusiness className="h-4 w-4" aria-hidden="true" />
+          Servicios
         </button>
       </div>
 
@@ -500,7 +535,7 @@ export default function AdminPage() {
             </div>
           )}
         </div>
-      ) : (
+      ) : activeTab === 'categorias' ? (
         <CategoriesManager
           categories={categories}
           products={products}
@@ -508,6 +543,19 @@ export default function AdminPage() {
           onCreate={createCategory}
           onRename={renameCategory}
           onDelete={deleteCategory}
+          onFeedback={showFeedback}
+        />
+      ) : (
+        <ServicesManager
+          services={services}
+          isLoading={isServicesLoading}
+          error={servicesError}
+          isReadOnly={!isDemoMode && Boolean(servicesError)}
+          onReload={reloadServices}
+          onCreate={createService}
+          onUpdate={updateService}
+          onDelete={deleteService}
+          onUploadImage={uploadProductImage}
           onFeedback={showFeedback}
         />
       )}

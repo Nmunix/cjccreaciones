@@ -1,21 +1,24 @@
-// Ejemplos iniciales editables: sustituye nombres y descripciones por los servicios reales.
-export const SERVICES = [
+// Servicios de ejemplo editables desde el panel de administración.
+export const DEMO_SERVICES = [
   {
-    id: 'personalizacion',
-    title: 'Personalización',
-    description: 'Consulta opciones para añadir nombres, colores o mensajes a tu pedido.',
-    icon: 'sparkles',
+    id: 'demo-service-personalizacion',
+    nombre: 'Personalización',
+    precio: null,
+    descripcion: 'Consulta opciones para añadir nombres, colores o mensajes a tu pedido.',
+    imagen_url: '',
   },
   {
-    id: 'presentacion-regalo',
-    title: 'Presentación para regalo',
-    description: 'Pregunta por opciones de empaque para preparar tu pedido como un detalle especial.',
-    icon: 'gift',
+    id: 'demo-service-regalo',
+    nombre: 'Presentación para regalo',
+    precio: null,
+    descripcion: 'Pregunta por opciones de empaque para preparar tu pedido como un detalle especial.',
+    imagen_url: '',
   },
   {
-    id: 'pedidos-especiales',
-    title: 'Pedidos especiales',
-    description: 'Cuéntanos tu idea y consultamos opciones, disponibilidad y tiempo de elaboración.',
-    icon: 'message',
+    id: 'demo-service-especial',
+    nombre: 'Pedidos especiales',
+    precio: null,
+    descripcion: 'Cuéntanos tu idea y consultamos opciones, disponibilidad y tiempo de elaboración.',
+    imagen_url: '',
   },
 ];
