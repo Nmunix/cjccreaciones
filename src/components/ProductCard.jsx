@@ -37,7 +37,7 @@ export default function ProductCard({ product, onQuickAdd }) {
       <Link
         to={productPath}
         aria-label={`Ver detalles de ${product.nombre}`}
-        className="block aspect-[4/5] w-full overflow-hidden rounded-xl border border-gray-100 bg-[#F9FAFB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-lavender focus-visible:ring-offset-2"
+        className="block aspect-square w-full overflow-hidden rounded-xl border border-gray-100 bg-[#F9FAFB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-lavender focus-visible:ring-offset-2"
       >
         <ProductImage
           src={product.imagen_url}

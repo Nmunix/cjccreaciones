@@ -16,7 +16,7 @@ function ProductDetailSkeleton() {
     <div className="animate-pulse">
       <div className="mb-8 h-4 w-36 rounded bg-gray-100" />
       <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:gap-14">
-        <div className="aspect-[4/5] w-full rounded-2xl bg-gray-100" />
+        <div className="aspect-square w-full rounded-2xl bg-gray-100" />
         <div className="space-y-4 py-2">
           <div className="h-3 w-20 rounded bg-gray-100" />
           <div className="h-8 w-3/4 rounded bg-gray-100" />
@@ -43,7 +43,7 @@ function ProductDetailContent({ product, onAddToCart }) {
 
   return (
     <div className="grid grid-cols-1 items-start gap-8 md:grid-cols-2 lg:gap-14">
-      <div className="aspect-[4/5] w-full overflow-hidden rounded-2xl border border-gray-100 bg-[#F9FAFB]">
+      <div className="aspect-square w-full overflow-hidden rounded-2xl border border-gray-100 bg-[#F9FAFB]">
         <ProductImage
           src={product.imagen_url}
           alt={product.nombre}
