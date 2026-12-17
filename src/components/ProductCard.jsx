@@ -43,6 +43,7 @@ export default function ProductCard({ product, onQuickAdd }) {
         <ProductImage
           src={product.imagen_url}
           alt={product.nombre}
+          width={480}
           className="transition-transform duration-500 ease-out group-hover:scale-[1.03]"
         />
       </Link>

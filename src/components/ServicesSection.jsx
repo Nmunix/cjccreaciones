@@ -52,6 +52,7 @@ export default function ServicesSection() {
                     <ProductImage
                       src={service.imagen_url}
                       alt={service.nombre}
+                      width={480}
                       className="transition-transform duration-500 ease-out group-hover:scale-[1.03]"
                     />
                   ) : (
