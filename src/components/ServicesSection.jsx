@@ -28,8 +28,8 @@ export default function ServicesSection() {
       </div>
 
       {isLoading && services.length === 0 ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {[0, 1, 2].map((item) => (
+        <div className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 md:gap-x-6 md:gap-y-10 lg:grid-cols-4">
+          {[0, 1, 2, 3].map((item) => (
             <div key={item} className="animate-pulse rounded-2xl border border-gray-100 p-4">
               <div className="aspect-square rounded-xl bg-gray-100" />
               <div className="mt-4 h-4 w-2/3 rounded bg-gray-100" />
@@ -39,18 +39,15 @@ export default function ServicesSection() {
           ))}
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 md:gap-x-6 md:gap-y-10 lg:grid-cols-4">
           {services.map((service) => {
             const whatsappUrl = buildWhatsAppContactUrl(
               `Hola, quisiera consultar sobre el servicio: ${service.nombre}.`
             );
 
             return (
-              <article
-                key={service.id}
-                className="group flex h-full flex-col overflow-hidden rounded-2xl border border-gray-100 bg-white transition-colors hover:border-brand-lavender-border"
-              >
-                <div className="aspect-square w-full overflow-hidden bg-[#F9FAFB]">
+              <article key={service.id} className="group flex h-full flex-col">
+                <div className="aspect-square w-full overflow-hidden rounded-xl border border-gray-100 bg-[#F9FAFB]">
                   {service.imagen_url ? (
                     <ProductImage
                       src={service.imagen_url}
@@ -64,12 +61,12 @@ export default function ServicesSection() {
                   )}
                 </div>
 
-                <div className="flex flex-1 flex-col p-5 sm:p-6">
-                  <h3 className="text-base font-semibold text-[#111827]">{service.nombre}</h3>
-                  <p className="mt-2 flex-1 text-sm leading-relaxed text-gray-500">
+                <div className="mt-3 flex flex-1 flex-col">
+                  <h3 className="line-clamp-2 text-sm leading-snug font-medium text-[#111827] sm:text-base">{service.nombre}</h3>
+                  <p className="mt-1.5 line-clamp-2 flex-1 text-xs leading-relaxed text-gray-500 sm:text-sm">
                     {service.descripcion || 'Consulta los detalles de este servicio por WhatsApp.'}
                   </p>
-                  <p className="mt-4 text-sm font-semibold text-[#111827] tabular-nums">
+                  <p className="mt-2 text-sm font-semibold text-[#111827] tabular-nums">
                     {service.precio === null ? 'Consultar precio' : formatPrice(service.precio)}
                   </p>
                   {whatsappUrl && (
@@ -77,7 +74,7 @@ export default function ServicesSection() {
                       href={whatsappUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="mt-4 inline-flex w-fit items-center gap-2 rounded-lg bg-[#065F46] px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-[#047857] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#065F46] focus-visible:ring-offset-2"
+                      className="mt-3 inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#065F46] px-2 text-center text-[11px] leading-[1.15] font-medium text-white transition-colors hover:bg-[#047857] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#065F46] focus-visible:ring-offset-2 sm:px-3 sm:text-xs"
                     >
                       <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
                       Consultar servicio
