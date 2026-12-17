@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { AlertCircle, BriefcaseBusiness, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { AlertCircle, BriefcaseBusiness, Pencil, Plus, Search, Star, Trash2 } from 'lucide-react';
 import { formatPrice, normalizeText } from '../../utils/format.js';
 import ProductImage from '../ProductImage.jsx';
 import ServiceFormModal from './ServiceFormModal.jsx';
@@ -9,10 +9,12 @@ export default function ServicesManager({
   isLoading,
   error,
   isReadOnly,
+  missingFeaturedColumn,
   onReload,
   onCreate,
   onUpdate,
   onDelete,
+  onToggleFeatured,
   onUploadImage,
   onFeedback,
 }) {
@@ -50,6 +52,14 @@ export default function ServicesManager({
     }
   }
 
+  async function toggleFeatured(service) {
+    setBusyId(service.id);
+    const result = await onToggleFeatured(service);
+    setBusyId(null);
+    if (result.error) onFeedback('error', result.error);
+    else onFeedback('success', service.destacado ? 'Servicio quitado del carrusel.' : 'Servicio añadido al carrusel.');
+  }
+
   return (
     <div className="space-y-5">
       {error && (
@@ -62,6 +72,12 @@ export default function ServicesManager({
             )}
           </div>
         </div>
+      )}
+
+      {missingFeaturedColumn && (
+        <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-900">
+          Ejecuta <code className="rounded bg-white px-1 py-0.5 font-mono ring-1 ring-amber-200">supabase/schema.sql</code> para habilitar los servicios destacados del carrusel.
+        </p>
       )}
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -113,7 +129,18 @@ export default function ServicesManager({
                       </>
                     ) : (
                       <>
-                        <button type="button" disabled={isReadOnly} onClick={() => setEditingService(service)} aria-label={`Editar ${service.nombre}`} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 text-gray-600 transition-colors hover:border-brand-lavender hover:text-[#111827] disabled:opacity-50"><Pencil className="h-3.5 w-3.5" aria-hidden="true" /></button>
+                        <button
+                          type="button"
+                          disabled={isReadOnly || missingFeaturedColumn || busy}
+                          onClick={() => toggleFeatured(service)}
+                          aria-pressed={service.destacado}
+                          title="Mostrar este servicio en el carrusel principal"
+                          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 ${service.destacado ? 'border-brand-lavender bg-brand-lavender-soft text-brand-lavender-dark' : 'border-gray-200 bg-white text-gray-600 hover:border-brand-lavender hover:text-[#111827]'}`}
+                        >
+                          <Star className={`h-3.5 w-3.5 ${service.destacado ? 'fill-brand-lavender text-brand-lavender' : 'text-gray-400'}`} aria-hidden="true" />
+                          {service.destacado ? 'En hero' : 'Hero'}
+                        </button>
+                        <button type="button" disabled={isReadOnly} onClick={() => setEditingService(service)} aria-label={`Editar ${service.nombre}`}  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 text-gray-600 transition-colors hover:border-brand-lavender hover:text-[#111827] disabled:opacity-50"><Pencil className="h-3.5 w-3.5" aria-hidden="true" /></button>
                         <button type="button" disabled={isReadOnly} onClick={() => setConfirmDeleteId(service.id)} aria-label={`Eliminar ${service.nombre}`} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 text-gray-500 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /></button>
                       </>
                     )}
@@ -132,6 +159,7 @@ export default function ServicesManager({
           onClose={() => setEditingService(undefined)}
           onSave={saveService}
           onUploadImage={onUploadImage}
+          disableFeatured={missingFeaturedColumn}
         />
       )}
     </div>

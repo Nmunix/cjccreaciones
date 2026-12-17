@@ -4,6 +4,7 @@ import { isSupabaseConfigured, supabase } from '../lib/supabase.js';
 
 const DEMO_SERVICES_KEY = 'cjc_demo_services_v1';
 const SERVICES_COLUMNS = 'id, nombre, precio, descripcion, imagen_url';
+const SERVICES_COLUMNS_WITH_FEATURED = `${SERVICES_COLUMNS}, destacado`;
 const ServicesContext = createContext(null);
 
 function readDemoServices() {
@@ -22,6 +23,7 @@ function normalizeService(service) {
     precio: service.precio === '' || service.precio == null ? null : Number(service.precio),
     descripcion: String(service.descripcion ?? '').trim(),
     imagen_url: String(service.imagen_url ?? '').trim(),
+    destacado: Boolean(service.destacado),
   };
 }
 
@@ -37,6 +39,11 @@ function persistDemoServices(next) {
   }
 }
 
+function isMissingFeaturedColumn(error) {
+  const message = String(error?.message ?? '').toLowerCase();
+  return error?.code === '42703' || error?.code === 'PGRST204' || message.includes('destacado');
+}
+
 function validateService(input) {
   const nombre = String(input.nombre ?? '').trim();
   const precio = input.precio === '' || input.precio == null ? null : Number(input.precio);
@@ -50,6 +57,7 @@ function validateService(input) {
       precio,
       descripcion: String(input.descripcion ?? '').trim() || null,
       imagen_url: String(input.imagen_url ?? '').trim() || null,
+      destacado: Boolean(input.destacado),
     },
   };
 }
@@ -60,6 +68,7 @@ export function ServicesProvider({ children }) {
   );
   const [isLoading, setIsLoading] = useState(isSupabaseConfigured);
   const [error, setError] = useState('');
+  const [missingFeaturedColumn, setMissingFeaturedColumn] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
@@ -68,24 +77,42 @@ export function ServicesProvider({ children }) {
     setIsLoading(true);
     setError('');
 
-    supabase
-      .from('servicios')
-      .select(SERVICES_COLUMNS)
-      .order('nombre', { ascending: true })
-      .then(({ data, error: queryError }) => {
-        if (cancelled) return;
-        if (queryError) {
-          setError(
-            queryError.code === '42P01' || queryError.code === 'PGRST205'
-              ? 'Falta crear la tabla "servicios". Ejecuta supabase/schema.sql en Supabase.'
-              : `No se pudieron cargar los servicios: ${queryError.message}`
-          );
-          setServices([]);
-        } else {
-          setServices(sortServices((data ?? []).map(normalizeService)));
-        }
-        setIsLoading(false);
-      });
+    async function loadServices() {
+      let result = await supabase
+        .from('servicios')
+        .select(SERVICES_COLUMNS_WITH_FEATURED)
+        .order('nombre', { ascending: true });
+      let missingFeatured = false;
+
+      if (result.error && isMissingFeaturedColumn(result.error)) {
+        missingFeatured = true;
+        result = await supabase
+          .from('servicios')
+          .select(SERVICES_COLUMNS)
+          .order('nombre', { ascending: true });
+      }
+      if (cancelled) return;
+
+      setMissingFeaturedColumn(missingFeatured);
+      if (result.error) {
+        setError(
+          result.error.code === '42P01' || result.error.code === 'PGRST205'
+            ? 'Falta crear la tabla "servicios". Ejecuta supabase/schema.sql en Supabase.'
+            : `No se pudieron cargar los servicios: ${result.error.message}`
+        );
+        setServices([]);
+      } else {
+        setServices(sortServices((result.data ?? []).map(normalizeService)));
+      }
+      setIsLoading(false);
+    }
+
+    loadServices().catch((loadError) => {
+      if (cancelled) return;
+      setError(`No se pudieron cargar los servicios: ${loadError.message || 'error de conexión'}`);
+      setServices([]);
+      setIsLoading(false);
+    });
 
     return () => {
       cancelled = true;
@@ -102,23 +129,28 @@ export function ServicesProvider({ children }) {
     if (!isSupabaseConfigured || !supabase) {
       const generatedId = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       const created = normalizeService({ ...payload, id: `demo-service-${generatedId}` });
-      const next = sortServices([...services, created]);
-      setServices(next);
-      persistDemoServices(next);
+      setServices((current) => {
+        const next = sortServices([...current, created]);
+        persistDemoServices(next);
+        return next;
+      });
       return { data: created, error: null };
     }
 
+    const remotePayload = { ...payload };
+    if (missingFeaturedColumn) delete remotePayload.destacado;
+    const columns = missingFeaturedColumn ? SERVICES_COLUMNS : SERVICES_COLUMNS_WITH_FEATURED;
     const { data, error: insertError } = await supabase
       .from('servicios')
-      .insert(payload)
-      .select(SERVICES_COLUMNS)
+      .insert(remotePayload)
+      .select(columns)
       .single();
     if (insertError) return { error: insertError.message || 'No se pudo crear el servicio.' };
 
     const created = normalizeService(data);
     setServices((current) => sortServices([...current, created]));
     return { data: created, error: null };
-  }, [services]);
+  }, [missingFeaturedColumn]);
 
   const updateService = useCallback(async (id, input) => {
     const validated = validateService(input);
@@ -127,30 +159,64 @@ export function ServicesProvider({ children }) {
 
     if (!isSupabaseConfigured || !supabase) {
       const updated = normalizeService({ ...payload, id });
-      const next = sortServices(services.map((service) => String(service.id) === String(id) ? updated : service));
-      setServices(next);
-      persistDemoServices(next);
+      setServices((current) => {
+        const next = sortServices(current.map((service) => String(service.id) === String(id) ? updated : service));
+        persistDemoServices(next);
+        return next;
+      });
       return { data: updated, error: null };
     }
 
+    const remotePayload = { ...payload };
+    if (missingFeaturedColumn) delete remotePayload.destacado;
+    const columns = missingFeaturedColumn ? SERVICES_COLUMNS : SERVICES_COLUMNS_WITH_FEATURED;
     const { data, error: updateError } = await supabase
       .from('servicios')
-      .update(payload)
+      .update(remotePayload)
       .eq('id', id)
-      .select(SERVICES_COLUMNS)
+      .select(columns)
       .single();
     if (updateError) return { error: updateError.message || 'No se pudo actualizar el servicio.' };
 
     const updated = normalizeService(data);
     setServices((current) => sortServices(current.map((service) => String(service.id) === String(id) ? updated : service)));
     return { data: updated, error: null };
-  }, [services]);
+  }, [missingFeaturedColumn]);
+
+  const toggleServiceFeatured = useCallback(async (service) => {
+    if (isSupabaseConfigured && missingFeaturedColumn) {
+      return { error: 'Ejecuta supabase/schema.sql para añadir "destacado" a servicios y habilitar el carrusel.' };
+    }
+    const nextValue = !service.destacado;
+
+    if (!isSupabaseConfigured || !supabase) {
+      setServices((current) => {
+        const next = sortServices(current.map((item) => String(item.id) === String(service.id) ? { ...item, destacado: nextValue } : item));
+        persistDemoServices(next);
+        return next;
+      });
+      return { error: null };
+    }
+
+    const { data, error: updateError } = await supabase
+      .from('servicios')
+      .update({ destacado: nextValue })
+      .eq('id', service.id)
+      .select('id, destacado');
+    if (updateError) return { error: updateError.message || 'No se pudo actualizar el servicio destacado.' };
+    if (!data?.length) return { error: 'No se pudo actualizar el servicio. Verifica las políticas RLS.' };
+
+    setServices((current) => current.map((item) => String(item.id) === String(service.id) ? { ...item, destacado: nextValue } : item));
+    return { error: null };
+  }, [missingFeaturedColumn]);
 
   const deleteService = useCallback(async (id) => {
     if (!isSupabaseConfigured || !supabase) {
-      const next = services.filter((service) => String(service.id) !== String(id));
-      setServices(next);
-      persistDemoServices(next);
+      setServices((current) => {
+        const next = current.filter((service) => String(service.id) !== String(id));
+        persistDemoServices(next);
+        return next;
+      });
       return { error: null };
     }
 
@@ -164,25 +230,30 @@ export function ServicesProvider({ children }) {
 
     setServices((current) => current.filter((service) => String(service.id) !== String(id)));
     return { error: null };
-  }, [services]);
+  }, []);
 
   const resetDemoServices = useCallback(() => {
     if (isSupabaseConfigured) return;
-    setServices(DEMO_SERVICES.map(normalizeService));
-    persistDemoServices(DEMO_SERVICES);
+    const defaults = sortServices(DEMO_SERVICES.map(normalizeService));
+    setServices(defaults);
+    persistDemoServices(defaults);
   }, []);
 
+  const featuredServices = useMemo(() => services.filter((service) => service.destacado), [services]);
   const value = useMemo(() => ({
     services,
+    featuredServices,
     isLoading,
     error,
+    missingFeaturedColumn,
     isDemoMode: !isSupabaseConfigured,
     reloadServices,
     createService,
     updateService,
+    toggleServiceFeatured,
     deleteService,
     resetDemoServices,
-  }), [services, isLoading, error, reloadServices, createService, updateService, deleteService, resetDemoServices]);
+  }), [services, featuredServices, isLoading, error, missingFeaturedColumn, reloadServices, createService, updateService, toggleServiceFeatured, deleteService, resetDemoServices]);
 
   return <ServicesContext.Provider value={value}>{children}</ServicesContext.Provider>;
 }

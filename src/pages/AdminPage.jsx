@@ -49,10 +49,13 @@ export default function AdminPage() {
   } = useCatalog();
   const {
     services,
+    featuredServices,
     isLoading: isServicesLoading,
     error: servicesError,
+    missingFeaturedColumn: missingServiceFeaturedColumn,
     createService,
     updateService,
+    toggleServiceFeatured,
     deleteService,
     reloadServices,
     resetDemoServices,
@@ -283,9 +286,9 @@ export default function AdminPage() {
           </p>
         </div>
         <div className="rounded-xl border border-brand-lavender-border bg-brand-lavender-soft p-4">
-          <p className="text-xs text-gray-600">En el hero</p>
+          <p className="text-xs text-gray-600">En el carrusel</p>
           <p className="mt-1 text-xl font-semibold text-brand-lavender-dark tabular-nums sm:text-2xl">
-            {featuredProducts.length}
+            {featuredProducts.length + featuredServices.length}
           </p>
         </div>
         <div className="rounded-xl border border-gray-200 bg-white p-4">
@@ -551,9 +554,11 @@ export default function AdminPage() {
           isLoading={isServicesLoading}
           error={servicesError}
           isReadOnly={!isDemoMode && Boolean(servicesError)}
+          missingFeaturedColumn={!isDemoMode && missingServiceFeaturedColumn}
           onReload={reloadServices}
           onCreate={createService}
           onUpdate={updateService}
+          onToggleFeatured={toggleServiceFeatured}
           onDelete={deleteService}
           onUploadImage={uploadProductImage}
           onFeedback={showFeedback}

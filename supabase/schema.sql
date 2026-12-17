@@ -43,8 +43,12 @@ create table if not exists public.servicios (
   precio numeric(12, 2) check (precio is null or precio >= 0),
   descripcion text,
   imagen_url text,
+  destacado boolean not null default false,
   created_at timestamptz not null default now()
 );
+
+alter table public.servicios
+  add column if not exists destacado boolean not null default false;
 
 -- 4. Permisos de rol (Data API usa "anon" sin sesión y "authenticated" con sesión)
 grant usage on schema public to anon, authenticated;

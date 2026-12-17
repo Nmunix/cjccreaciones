@@ -7,6 +7,7 @@ import ProductCard from '../components/ProductCard.jsx';
 import ServicesSection from '../components/ServicesSection.jsx';
 import { STORE_CONFIG } from '../config/store.js';
 import { useCatalog } from '../context/CatalogContext.jsx';
+import { useServices } from '../context/ServicesContext.jsx';
 import { normalizeText } from '../utils/format.js';
 
 export const ALL_CATEGORY = 'Todos';
@@ -49,6 +50,15 @@ export default function CatalogPage({
     isDemoMode,
     reload,
   } = useCatalog();
+  const { featuredServices, isLoading: isServicesLoading } = useServices();
+
+  const heroSlides = useMemo(
+    () => [
+      ...featuredProducts.map((product) => ({ ...product, type: 'producto' })),
+      ...featuredServices.map((service) => ({ ...service, type: 'servicio' })),
+    ],
+    [featuredProducts, featuredServices]
+  );
 
   useEffect(() => {
     document.title = `${STORE_CONFIG.name} — Catálogo`;
@@ -120,7 +130,7 @@ export default function CatalogPage({
         </div>
       )}
 
-      {!isLoading && !errorMessage && <HeroCarousel products={featuredProducts} />}
+      {!isLoading && !isServicesLoading && !errorMessage && <HeroCarousel slides={heroSlides} />}
 
       <div className="mb-6 max-w-2xl sm:mb-8">
         <h1 className="text-2xl font-semibold tracking-tight text-[#111827] sm:text-3xl">

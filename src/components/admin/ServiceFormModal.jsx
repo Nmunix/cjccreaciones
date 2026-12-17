@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Upload, X } from 'lucide-react';
+import { Star, Upload, X } from 'lucide-react';
 import ProductImage from '../ProductImage.jsx';
 import { STORE_CONFIG } from '../../config/store.js';
 
-export default function ServiceFormModal({ initialService, onClose, onSave, onUploadImage }) {
+export default function ServiceFormModal({ initialService, onClose, onSave, onUploadImage, disableFeatured = false }) {
   const [nombre, setNombre] = useState(initialService?.nombre ?? '');
   const [precio, setPrecio] = useState(initialService?.precio == null ? '' : String(initialService.precio));
   const [descripcion, setDescripcion] = useState(initialService?.descripcion ?? '');
   const [imagenUrl, setImagenUrl] = useState(initialService?.imagen_url ?? '');
+  const [destacado, setDestacado] = useState(Boolean(initialService?.destacado));
   const [isSaving, setIsSaving] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState('');
@@ -42,7 +43,7 @@ export default function ServiceFormModal({ initialService, onClose, onSave, onUp
     event.preventDefault();
     setError('');
     setIsSaving(true);
-    const result = await onSave({ nombre, precio, descripcion, imagen_url: imagenUrl });
+    const result = await onSave({ nombre, precio, descripcion, imagen_url: imagenUrl, destacado });
     setIsSaving(false);
     if (result?.error) setError(result.error);
     else onClose();
@@ -91,6 +92,17 @@ export default function ServiceFormModal({ initialService, onClose, onSave, onUp
             <label htmlFor="service-description" className="mb-1.5 block text-xs font-medium text-gray-700">Descripción</label>
             <textarea id="service-description" rows={4} maxLength={2000} value={descripcion} onChange={(event) => setDescripcion(event.target.value)} placeholder="Describe el servicio, qué incluye y detalles importantes..." className="w-full resize-y rounded-lg border border-gray-200 bg-[#F9FAFB] px-3.5 py-2.5 text-sm text-[#111827] placeholder:text-gray-400 focus:border-brand-lavender focus:bg-white focus:outline-none" />
           </div>
+
+          <label className={`flex items-start gap-3 rounded-xl border p-3.5 transition-colors ${destacado ? 'border-brand-lavender bg-brand-lavender-soft' : 'border-gray-200 bg-white'} cursor-pointer`}>
+            <input type="checkbox" checked={destacado} disabled={disableFeatured} onChange={(event) => setDestacado(event.target.checked)} className="mt-0.5 h-4 w-4 rounded border-gray-300 accent-brand-lavender-dark disabled:opacity-50" />
+            <div>
+              <span className="inline-flex items-center gap-1.5 text-sm font-medium text-[#111827]">
+                <Star className={`h-3.5 w-3.5 ${destacado ? 'fill-brand-lavender text-brand-lavender' : 'text-gray-400'}`} aria-hidden="true" />
+                Mostrar en el carrusel principal
+              </span>
+              <p className="mt-0.5 text-xs text-gray-500">{disableFeatured ? 'Ejecuta supabase/schema.sql para habilitar esta opción.' : 'Los servicios marcados podrán aparecer en el carrusel de inicio.'}</p>
+            </div>
+          </label>
 
           {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{error}</p>}
 
