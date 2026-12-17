@@ -24,6 +24,7 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState(ALL_CATEGORY);
   const [isCartOpen, setIsCartOpen] = useState(false);
+  const location = useLocation();
 
   const {
     items,
@@ -66,7 +67,8 @@ export default function App() {
           onLogoClick={handleLogoClick}
         />
 
-        <Routes>
+        <div key={location.pathname} className="page-transition flex flex-1 flex-col">
+          <Routes location={location}>
           <Route
             path="/"
             element={
@@ -103,7 +105,8 @@ export default function App() {
             }
           />
           <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+          </Routes>
+        </div>
 
         <Footer />
 

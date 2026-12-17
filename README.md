@@ -12,7 +12,8 @@ Catálogo de productos moderno, minimalista y adaptable a móviles construido co
   - `/` — Catálogo principal y carrusel hero.
   - `/producto/:id` — Página independiente de detalle del producto con selector de cantidad, pedido directo por WhatsApp, añadir al carrito y productos relacionados.
   - `/admin` — Panel de administración protegido con **Supabase Auth** para crear, editar y eliminar productos, marcar destacados para el hero, subir imágenes a Cloudinary y administrar categorías.
-- **Carrito lateral persistente** en `localStorage` con checkout estructurado vía `https://wa.me/`.
+- **Carrito lateral persistente** en `localStorage` con checkout estructurado vía `https://wa.me/` y apertura animada.
+- **Transiciones sutiles entre rutas** con respeto a `prefers-reduced-motion`; tipografía de sistema para evitar solicitudes externas de fuentes.
 
 ## Requisitos
 
@@ -47,9 +48,9 @@ VITE_CLOUDINARY_UPLOAD_PRESET=tu-upload-preset
 
 4. Configura Supabase:
    - Ejecuta `supabase/schema.sql` en el **SQL Editor** de Supabase (crea/actualiza `productos` con la columna `destacado`, crea `categorias`, habilita RLS, permisos para el catálogo (las imágenes se gestionan en Cloudinary)).
-   - En **Cloudinary → Settings → Upload → Upload presets**, crea un preset de subida con modo **Unsigned**. Copia el cloud name y el nombre del preset a las variables indicadas. Las imágenes se suben directamente a Cloudinary y `productos.imagen_url` guarda su URL segura. Nunca pongas una API secret en variables `VITE_`.
+   - En **Cloudinary → Settings → Upload → Upload presets**, crea un preset de subida con modo **Unsigned**. Restringe formatos a JPG/PNG/WEBP/GIF, fija un tamaño máximo (el cliente limita 10 MB), asigna una carpeta dedicada y desactiva sobrescrituras. Copia el cloud name y nombre del preset a las variables indicadas. Las imágenes se suben directamente a Cloudinary y `productos.imagen_url` guarda su URL segura. Nunca pongas una API secret en variables `VITE_`.
    - En **Supabase → Authentication → Users → Add user**, crea tu usuario administrador (correo y contraseña).
-   - En **Authentication → Sign In / Providers**, **desactiva** el registro público (*Allow new users to sign up*) para que solo tu cuenta pueda acceder al panel `/admin`.
+   - En **Authentication → Sign In / Providers**, **desactiva** el registro público (*Allow new users to sign up*) y crea solo las cuentas de administrador necesarias. La política RLS actual permite escritura a usuarios autenticados; no añadas cuentas que no deban administrar el catálogo.
 
 5. Inicia el servidor de desarrollo:
 

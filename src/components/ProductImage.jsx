@@ -18,9 +18,7 @@ function getSafeImageUrl(rawUrl) {
 
   try {
     const parsed = new URL(trimmed);
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:'
-      ? parsed.toString()
-      : null;
+    return parsed.protocol === 'https:' ? parsed.toString() : null;
   } catch {
     return null;
   }
