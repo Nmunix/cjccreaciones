@@ -1,4 +1,5 @@
-import { ChevronDown, Search, X } from 'lucide-react';
+import { Search, X } from 'lucide-react';
+import SelectDropdown from './SelectDropdown.jsx';
 
 export default function CatalogFilters({
   searchQuery,
@@ -41,29 +42,18 @@ export default function CatalogFilters({
           )}
         </div>
 
-        <div className="relative w-full sm:w-56">
-          <label htmlFor="category-filter" className="sr-only">
-            Filtrar por categoría
-          </label>
-          <select
-            id="category-filter"
-            value={selectedCategory}
-            onChange={(event) => onSelectCategory(event.target.value)}
-            disabled={isLoading && categories.length <= 1}
-            className="select-control disabled:opacity-60"
-          >
-            {categories.map((category) => (
-              <option key={category} value={category}>
-                {category === 'Todos' ? 'Todas las categorías' : category}
-              </option>
-            ))}
-          </select>
-          <ChevronDown
-            className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-gray-400"
-            strokeWidth={1.75}
-            aria-hidden="true"
-          />
-        </div>
+        <SelectDropdown
+          id="category-filter"
+          label="Filtrar por categoría"
+          options={categories.map((category) => ({
+            value: category,
+            label: category === 'Todos' ? 'Todas las categorías' : category,
+          }))}
+          value={selectedCategory}
+          onChange={onSelectCategory}
+          disabled={isLoading && categories.length <= 1}
+          className="w-full sm:w-56"
+        />
       </div>
 
       {!isLoading && (

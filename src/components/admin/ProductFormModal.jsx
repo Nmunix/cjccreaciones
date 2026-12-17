@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { ChevronDown, Star, Upload, X } from 'lucide-react';
+import { Star, Upload, X } from 'lucide-react';
 import { STORE_CONFIG } from '../../config/store.js';
 import ProductImage from '../ProductImage.jsx';
+import SelectDropdown from '../SelectDropdown.jsx';
 
 export default function ProductFormModal({
   initialProduct,
@@ -200,25 +201,17 @@ export default function ProductFormModal({
               >
                 Categoría
               </label>
-              <div className="relative">
-                <select
-                  id="prod-category"
-                  value={categoria}
-                  onChange={(event) => setCategoria(event.target.value)}
-                  className="select-control"
-                >
-                  <option value="">Sin categoría</option>
-                  {selectableCategories.map((cat) => (
-                    <option key={cat} value={cat}>
-                      {cat}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown
-                  className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-gray-400"
-                  aria-hidden="true"
-                />
-              </div>
+              <SelectDropdown
+                id="prod-category"
+                label="Categoría"
+                options={[
+                  { value: '', label: 'Sin categoría' },
+                  ...selectableCategories.map((cat) => ({ value: cat, label: cat })),
+                ]}
+                value={categoria}
+                onChange={setCategoria}
+                className="w-full"
+              />
             </div>
           </div>
 

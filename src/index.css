@@ -11,33 +11,6 @@
   --color-brand-pink-soft: #fff1f7;
 }
 
-@layer components {
-  .select-control {
-    width: 100%;
-    appearance: none;
-    border: 1px solid #e5e7eb;
-    border-radius: 0.625rem;
-    background-color: #f9fafb;
-    padding: 0.625rem 2.5rem 0.625rem 0.875rem;
-    color: #111827;
-    font-size: 0.875rem;
-    line-height: 1.25rem;
-    transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
-  }
-
-  .select-control:focus-visible {
-    border-color: #988be6;
-    outline: none;
-    background-color: #ffffff;
-    box-shadow: 0 0 0 3px rgb(152 139 230 / 18%);
-  }
-
-  .select-control:disabled {
-    cursor: not-allowed;
-    opacity: 0.6;
-  }
-}
-
 @layer base {
   html {
     font-family: var(--font-sans);
@@ -50,15 +23,6 @@
   a,
   select {
     cursor: pointer;
-  }
-
-  select {
-    color-scheme: light;
-  }
-
-  select option {
-    background: #ffffff;
-    color: #111827;
   }
 
   button:disabled,
