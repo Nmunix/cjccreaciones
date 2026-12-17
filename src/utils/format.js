@@ -37,14 +37,15 @@ export function buildWhatsAppMessage(items, total) {
   return `Hola, me gustaría realizar el siguiente pedido (${products}). *Total*: ${STORE_CONFIG.currencySymbol} ${formattedTotal} ¡Gracias!`;
 }
 
-export function buildWhatsAppUrl(items, total) {
+export function buildWhatsAppContactUrl(message) {
   const phone = sanitizePhoneNumber(STORE_CONFIG.whatsappNumber);
-  if (!phone || items.length === 0) {
-    return null;
-  }
+  if (!phone || !String(message ?? '').trim()) return null;
+  return `https://wa.me/${phone}?text=${encodeURIComponent(String(message).trim())}`;
+}
 
-  const message = buildWhatsAppMessage(items, total);
-  return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+export function buildWhatsAppUrl(items, total) {
+  if (!Array.isArray(items) || items.length === 0) return null;
+  return buildWhatsAppContactUrl(buildWhatsAppMessage(items, total));
 }
 
 export function buildSingleProductWhatsAppUrl(product, quantity = 1) {

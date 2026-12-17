@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import CatalogFilters from '../components/CatalogFilters.jsx';
 import HeroCarousel from '../components/HeroCarousel.jsx';
 import ProductCard from '../components/ProductCard.jsx';
+import ServicesSection from '../components/ServicesSection.jsx';
 import { STORE_CONFIG } from '../config/store.js';
 import { useCatalog } from '../context/CatalogContext.jsx';
 import { normalizeText } from '../utils/format.js';
@@ -196,6 +197,8 @@ export default function CatalogPage({
           </div>
         </section>
       )}
+
+      <ServicesSection />
     </main>
   );
 }

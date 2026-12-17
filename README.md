@@ -12,6 +12,7 @@ Catálogo de productos moderno, minimalista y adaptable a móviles construido co
   - `/` — Catálogo principal y carrusel hero.
   - `/producto/:slug` — Página independiente con slug legible del nombre y sufijo opaco estable; el ID numérico de Supabase no se expone. Enlaces antiguos por ID redirigen al slug canónico.
 - **Productos recomendados:** ordena artículos relacionados por categoría, términos compartidos en nombre/descripción y cercanía de precio; usa solo los productos del catálogo (no requiere un servicio externo ni IA).
+- **Sección de servicios** debajo del catálogo, con ejemplos editables en `src/data/services.js` y consultas individuales por WhatsApp (sin precios inventados).
   - `/admin` — Panel de administración protegido con **Supabase Auth** para crear, editar y eliminar productos, marcar destacados para el hero, subir imágenes a Cloudinary y administrar categorías.
 - **Carrito lateral persistente** en `localStorage` con checkout estructurado vía `https://wa.me/` y apertura animada.
 - **Transiciones sutiles entre rutas** con respeto a `prefers-reduced-motion`; tipografía de sistema para evitar solicitudes externas de fuentes.
