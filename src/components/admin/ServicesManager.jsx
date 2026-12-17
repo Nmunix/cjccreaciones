@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react';
+import { Suspense, lazy, useMemo, useState } from 'react';
 import { AlertCircle, BriefcaseBusiness, Pencil, Plus, Search, Star, Trash2 } from 'lucide-react';
 import { formatPrice, normalizeText } from '../../utils/format.js';
 import ProductImage from '../ProductImage.jsx';
-import ServiceFormModal from './ServiceFormModal.jsx';
+const ServiceFormModal = lazy(() => import('./ServiceFormModal.jsx'));
 
 export default function ServicesManager({
   services,
@@ -153,6 +153,7 @@ export default function ServicesManager({
       )}
 
       {editingService !== undefined && (
+        <Suspense fallback={<p className="py-4 text-center text-sm text-gray-500">Cargando formulario...</p>}>
         <ServiceFormModal
           key={editingService?.id ?? 'new-service'}
           initialService={editingService}
@@ -161,6 +162,7 @@ export default function ServicesManager({
           onUploadImage={onUploadImage}
           disableFeatured={missingFeaturedColumn}
         />
+        </Suspense>
       )}
     </div>
   );

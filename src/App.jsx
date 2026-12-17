@@ -7,8 +7,7 @@ import { CatalogProvider } from './context/CatalogContext.jsx';
 import { ServicesProvider } from './context/ServicesContext.jsx';
 import { useCart } from './hooks/useCart.js';
 import CatalogPage, { ALL_CATEGORY } from './pages/CatalogPage.jsx';
-import ProductDetailPage from './pages/ProductDetailPage.jsx';
-
+const ProductDetailPage = lazy(() => import('./pages/ProductDetailPage.jsx'));
 const AdminPage = lazy(() => import('./pages/AdminPage.jsx'));
 
 function ScrollToTop() {
@@ -86,10 +85,18 @@ export default function App() {
           <Route
             path="/producto/:slug"
             element={
-              <ProductDetailPage
-                onAddToCart={handleAddAndOpenCart}
-                onQuickAdd={(product) => addItem(product, 1)}
-              />
+              <Suspense
+                fallback={
+                  <main className="mx-auto flex w-full max-w-6xl flex-1 items-center justify-center px-4 py-20">
+                    <p className="text-sm text-gray-500">Cargando producto...</p>
+                  </main>
+                }
+              >
+                <ProductDetailPage
+                  onAddToCart={handleAddAndOpenCart}
+                  onQuickAdd={(product) => addItem(product, 1)}
+                />
+              </Suspense>
             }
           />
           <Route
