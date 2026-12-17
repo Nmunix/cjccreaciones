@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ImageOff } from 'lucide-react';
+import { optimizeCloudinaryUrl } from '../utils/cloudinary.js';
 
 const SAFE_DATA_IMAGE_RE = /^data:image\/(png|jpeg|webp|gif);base64,[a-z0-9+/=\s]+$/i;
 
@@ -30,9 +31,11 @@ export default function ProductImage({
   className = '',
   iconClassName = 'h-7 w-7',
   loading = 'lazy',
+  width = null,
 }) {
   const [failedSrc, setFailedSrc] = useState(null);
-  const safeSrc = getSafeImageUrl(src);
+  const validatedSrc = getSafeImageUrl(src);
+  const safeSrc = validatedSrc ? optimizeCloudinaryUrl(validatedSrc, width) : null;
   const showFallback = !safeSrc || failedSrc === safeSrc;
 
   if (showFallback) {

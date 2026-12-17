@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   BriefcaseBusiness,
@@ -17,8 +17,8 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router';
 import AdminLogin from '../components/admin/AdminLogin.jsx';
-import CategoriesManager from '../components/admin/CategoriesManager.jsx';
-import ProductFormModal from '../components/admin/ProductFormModal.jsx';
+const CategoriesManager = lazy(() => import('../components/admin/CategoriesManager.jsx'));
+const ProductFormModal = lazy(() => import('../components/admin/ProductFormModal.jsx'));
 import ServicesManager from '../components/admin/ServicesManager.jsx';
 import ProductImage from '../components/ProductImage.jsx';
 import { STORE_CONFIG } from '../config/store.js';
@@ -539,6 +539,7 @@ export default function AdminPage() {
           )}
         </div>
       ) : activeTab === 'categorias' ? (
+        <Suspense fallback={<p className="py-8 text-center text-sm text-gray-500">Cargando categorías...</p>}>
         <CategoriesManager
           categories={categories}
           products={products}
@@ -548,6 +549,7 @@ export default function AdminPage() {
           onDelete={deleteCategory}
           onFeedback={showFeedback}
         />
+        </Suspense>
       ) : (
         <ServicesManager
           services={services}
@@ -566,6 +568,7 @@ export default function AdminPage() {
       )}
 
       {editingProduct !== undefined && (
+        <Suspense fallback={<p className="py-4 text-center text-sm text-gray-500">Cargando formulario...</p>}>
         <ProductFormModal
           key={editingProduct ? editingProduct.id : 'new'}
           initialProduct={editingProduct}
@@ -575,6 +578,7 @@ export default function AdminPage() {
           onSave={handleSaveProduct}
           onUploadImage={uploadProductImage}
         />
+        </Suspense>
       )}
     </main>
   );
