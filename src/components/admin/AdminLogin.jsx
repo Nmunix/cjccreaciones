@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowLeft, Eye, EyeOff, Lock } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff } from 'lucide-react';
 import { Link } from 'react-router';
 import { supabase } from '../../lib/supabase.js';
 import BrandLogo from '../BrandLogo.jsx';
@@ -39,9 +39,6 @@ export default function AdminLogin() {
       <div className="rounded-2xl border border-gray-200 bg-white p-6 sm:p-8">
         <div className="mb-6 flex flex-col items-center text-center">
           <BrandLogo className="mb-4 h-7 w-auto" />
-          <div className="mb-2 inline-flex h-10 w-10 items-center justify-center rounded-full bg-brand-lavender-soft text-brand-lavender-dark">
-            <Lock className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-          </div>
           <h1 className="text-lg font-semibold tracking-tight text-[#111827]">
             Panel de administración
           </h1>
@@ -121,10 +118,6 @@ export default function AdminLogin() {
           </button>
         </form>
 
-        <p className="mt-5 text-center text-[11px] leading-relaxed text-gray-400">
-          Crea tu usuario en <strong>Supabase → Authentication → Users</strong> y
-          desactiva el registro público para proteger tu catálogo.
-        </p>
 
         <div className="mt-5 border-t border-gray-100 pt-4 text-center">
           <Link
