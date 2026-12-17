@@ -197,11 +197,12 @@ export default function CatalogPage({
       ) : (
         <section aria-label="Listado de productos">
           <div className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 md:gap-x-6 md:gap-y-10 lg:grid-cols-4">
-            {filteredProducts.map((product) => (
+            {filteredProducts.map((product, index) => (
               <ProductCard
                 key={product.id}
                 product={product}
                 onQuickAdd={onQuickAdd}
+                isLcpCandidate={heroSlides.length === 0 && index === 0}
               />
             ))}
           </div>

@@ -5,7 +5,7 @@ import { buildSingleProductWhatsAppUrl, formatPrice } from '../utils/format.js';
 import ProductImage from './ProductImage.jsx';
 import { getProductPath } from '../utils/productUrl.js';
 
-export default function ProductCard({ product, onQuickAdd }) {
+export default function ProductCard({ product, onQuickAdd, isLcpCandidate = false }) {
   const [justAdded, setJustAdded] = useState(false);
   const timerRef = useRef(null);
 
@@ -44,6 +44,8 @@ export default function ProductCard({ product, onQuickAdd }) {
           src={product.imagen_url}
           alt={product.nombre}
           width={480}
+          loading={isLcpCandidate ? 'eager' : 'lazy'}
+          fetchPriority={isLcpCandidate ? 'high' : 'auto'}
           className="transition-transform duration-500 ease-out group-hover:scale-[1.03]"
         />
       </Link>
