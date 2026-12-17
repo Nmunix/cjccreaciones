@@ -23,6 +23,7 @@ import { STORE_CONFIG } from '../config/store.js';
 import { useCatalog } from '../context/CatalogContext.jsx';
 import { supabase } from '../lib/supabase.js';
 import { formatPrice, normalizeText } from '../utils/format.js';
+import { getProductPath } from '../utils/productUrl.js';
 
 export default function AdminPage() {
   const {
@@ -409,7 +410,7 @@ export default function AdminPage() {
 
                         <div className="min-w-0">
                           <Link
-                            to={`/producto/${encodeURIComponent(product.id)}`}
+                            to={getProductPath(product)}
                             className="block truncate text-sm font-medium text-[#111827] hover:underline"
                           >
                             {product.nombre}

@@ -3,6 +3,7 @@ import { MessageCircle, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react
 import { Link } from 'react-router';
 import { buildWhatsAppUrl, formatPrice } from '../utils/format.js';
 import ProductImage from './ProductImage.jsx';
+import { getProductPath } from '../utils/productUrl.js';
 
 export default function CartDrawer({
   isOpen,
@@ -94,7 +95,7 @@ export default function CartDrawer({
             <ul className="flex-1 divide-y divide-gray-100 overflow-y-auto px-5 sm:px-6">
               {items.map((item) => {
                 const lineSubtotal = (Number(item.precio) || 0) * item.cantidad;
-                const productPath = `/producto/${encodeURIComponent(item.id)}`;
+                const productPath = getProductPath(item);
 
                 return (
                   <li key={item.id} className="flex gap-4 py-5">

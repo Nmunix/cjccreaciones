@@ -3,6 +3,7 @@ import { Check, MessageCircle, Plus } from 'lucide-react';
 import { Link } from 'react-router';
 import { buildSingleProductWhatsAppUrl, formatPrice } from '../utils/format.js';
 import ProductImage from './ProductImage.jsx';
+import { getProductPath } from '../utils/productUrl.js';
 
 export default function ProductCard({ product, onQuickAdd }) {
   const [justAdded, setJustAdded] = useState(false);
@@ -29,7 +30,7 @@ export default function ProductCard({ product, onQuickAdd }) {
     }, 1100);
   }
 
-  const productPath = `/producto/${encodeURIComponent(product.id)}`;
+  const productPath = getProductPath(product);
   const whatsappUrl = buildSingleProductWhatsAppUrl(product, 1);
 
   return (

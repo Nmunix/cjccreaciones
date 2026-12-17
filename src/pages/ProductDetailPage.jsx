@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, MessageCircle, Minus, Plus, ShoppingBag } from 'lucide-react';
-import { Link, useParams } from 'react-router';
+import { Link, Navigate, useParams } from 'react-router';
 import ProductCard from '../components/ProductCard.jsx';
 import ProductImage from '../components/ProductImage.jsx';
 import { STORE_CONFIG } from '../config/store.js';
 import { useCatalog } from '../context/CatalogContext.jsx';
+import { getProductPath, getProductSlug, getProductPublicToken } from '../utils/productUrl.js';
 import {
   buildSingleProductWhatsAppUrl,
   formatPrice,
@@ -139,12 +140,19 @@ function ProductDetailContent({ product, onAddToCart }) {
 }
 
 export default function ProductDetailPage({ onAddToCart, onQuickAdd }) {
-  const { id } = useParams();
+  const { slug } = useParams();
   const { products, isLoading, errorMessage } = useCatalog();
 
   const product = useMemo(
-    () => products.find((item) => String(item.id) === String(id)),
-    [products, id]
+    () => products.find((item) => {
+      const token = getProductPublicToken(item.id);
+      return (
+        getProductSlug(item) === slug ||
+        String(item.id) === String(slug) ||
+        String(slug).endsWith(`-${token}`)
+      );
+    }),
+    [products, slug]
   );
 
   const relatedProducts = useMemo(() => {
@@ -159,6 +167,10 @@ export default function ProductDetailPage({ onAddToCart, onQuickAdd }) {
     const rest = others.filter((item) => !sameCategory.includes(item));
     return [...sameCategory, ...rest].slice(0, 4);
   }, [products, product]);
+
+  if (product && slug !== getProductSlug(product)) {
+    return <Navigate to={getProductPath(product)} replace />;
+  }
 
   return (
     <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-10 lg:px-8">

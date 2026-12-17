@@ -82,7 +82,7 @@ export default function App() {
             }
           />
           <Route
-            path="/producto/:id"
+            path="/producto/:slug"
             element={
               <ProductDetailPage
                 onAddToCart={handleAddAndOpenCart}

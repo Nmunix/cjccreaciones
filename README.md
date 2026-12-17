@@ -10,7 +10,7 @@ Catálogo de productos moderno, minimalista y adaptable a móviles construido co
 - **Tarjetas del catálogo (2 columnas en móvil, 3 en tablet, 4 en escritorio):** botón **Pedir por WhatsApp** seguido del botón compacto **`+`** (solo ícono) para añadir al carrito.
 - **Navegación SPA independiente:**
   - `/` — Catálogo principal y carrusel hero.
-  - `/producto/:id` — Página independiente de detalle del producto con selector de cantidad, pedido directo por WhatsApp, añadir al carrito y productos relacionados.
+  - `/producto/:slug` — Página independiente con slug legible del nombre y sufijo opaco estable; el ID numérico de Supabase no se expone. Enlaces antiguos por ID redirigen al slug canónico.
   - `/admin` — Panel de administración protegido con **Supabase Auth** para crear, editar y eliminar productos, marcar destacados para el hero, subir imágenes a Cloudinary y administrar categorías.
 - **Carrito lateral persistente** en `localStorage` con checkout estructurado vía `https://wa.me/` y apertura animada.
 - **Transiciones sutiles entre rutas** con respeto a `prefers-reduced-motion`; tipografía de sistema para evitar solicitudes externas de fuentes.
@@ -63,4 +63,4 @@ VITE_CLOUDINARY_UPLOAD_PRESET=tu-upload-preset
 - **Build command:** `npm run build`
 - **Build output directory:** `dist`
 - **Environment variables:** añade `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_CLOUDINARY_CLOUD_NAME`, `VITE_CLOUDINARY_UPLOAD_PRESET`, `NODE_VERSION=22` (y opcionalmente `VITE_WHATSAPP_NUMBER` y `VITE_CURRENCY_SYMBOL`).
-- **Rutas SPA:** No agregues un archivo `404.html` en `public/` ni una regla `/* /index.html 200` en `_redirects`; Cloudflare Pages detecta automáticamente la SPA y sirve `index.html` para `/producto/:id` y `/admin`.
+- **Rutas SPA:** No agregues un archivo `404.html` en `public/` ni una regla `/* /index.html 200` en `_redirects`; Cloudflare Pages detecta automáticamente la SPA y sirve `index.html` para `/producto/:slug` y `/admin`.

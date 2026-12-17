@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, MessageCircle } from 'lucide-react';
 import { Link } from 'react-router';
 import { buildSingleProductWhatsAppUrl, formatPrice } from '../utils/format.js';
 import ProductImage from './ProductImage.jsx';
+import { getProductPath } from '../utils/productUrl.js';
 
 const AUTOPLAY_MS = 6000;
 
@@ -86,7 +87,7 @@ export default function HeroCarousel({ products }) {
           style={{ transform: `translateX(-${safeIndex * 100}%)` }}
         >
           {products.map((product, index) => {
-            const productPath = `/producto/${encodeURIComponent(product.id)}`;
+            const productPath = getProductPath(product);
             const whatsappUrl = buildSingleProductWhatsAppUrl(product, 1);
 
             return (
