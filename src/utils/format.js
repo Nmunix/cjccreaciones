@@ -25,20 +25,16 @@ export function sanitizePhoneNumber(rawPhone) {
 }
 
 export function buildWhatsAppMessage(items, total) {
-  const lines = items.map((item) => {
-    const subtotal = (Number(item.precio) || 0) * item.cantidad;
-    return `• ${item.cantidad}x ${item.nombre} — ${formatPrice(subtotal)}`;
-  });
+  const products = items
+    .map((item) => `${Math.max(1, Number(item.cantidad) || 1)}x ${String(item.nombre ?? '').trim()}`)
+    .filter((name) => !/^\d+x\s*$/.test(name))
+    .join(', ');
+  const formattedTotal = new Intl.NumberFormat(STORE_CONFIG.locale, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(Number(total) || 0);
 
-  return [
-    `Hola, me gustaría realizar el siguiente pedido en *${STORE_CONFIG.name}*:`,
-    '',
-    ...lines,
-    '',
-    `*Total: ${formatPrice(total)}*`,
-    '',
-    '¡Gracias!',
-  ].join('\n');
+  return `Hola, me gustaría realizar el siguiente pedido (${products}). *Total*: ${STORE_CONFIG.currencySymbol} ${formattedTotal} ¡Gracias!`;
 }
 
 export function buildWhatsAppUrl(items, total) {

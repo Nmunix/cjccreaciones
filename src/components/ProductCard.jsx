@@ -71,19 +71,21 @@ export default function ProductCard({ product, onQuickAdd }) {
               target="_blank"
               rel="noopener noreferrer"
               aria-label={`Pedir ${product.nombre} por WhatsApp`}
-              className="inline-flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#065F46] px-2 text-center text-[11px] leading-[1.15] font-medium text-white transition-colors hover:bg-[#047857] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#065F46] focus-visible:ring-offset-2 sm:px-3 sm:text-xs"
+              title={justAdded ? `Pedir ${product.nombre} por WhatsApp` : undefined}
+              className={`inline-flex h-10 min-w-0 items-center justify-center rounded-lg bg-[#065F46] text-white transition-all hover:bg-[#047857] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#065F46] focus-visible:ring-offset-2 ${justAdded ? 'w-10 shrink-0' : 'flex-1 gap-1.5 px-2 text-center text-[11px] leading-[1.15] font-medium sm:px-3 sm:text-xs'}`}
             >
               <MessageCircle className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
-              <span>Pedir por WhatsApp</span>
+              {!justAdded && <span>Pedir por WhatsApp</span>}
             </a>
           ) : (
             <button
               type="button"
               disabled
-              className="inline-flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg bg-gray-200 px-2 text-[11px] font-medium text-gray-500"
+              aria-label="WhatsApp no disponible"
+              className={`inline-flex h-10 items-center justify-center rounded-lg bg-gray-200 text-gray-500 ${justAdded ? 'w-10 shrink-0' : 'min-w-0 flex-1 gap-1.5 px-2 text-[11px] font-medium'}`}
             >
               <MessageCircle className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
-              <span>Pedir por WhatsApp</span>
+              {!justAdded && <span>Pedir por WhatsApp</span>}
             </button>
           )}
 
@@ -96,14 +98,17 @@ export default function ProductCard({ product, onQuickAdd }) {
                 ? `${product.nombre} añadido al carrito`
                 : `Añadir ${product.nombre} al carrito`
             }
-            className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111827] focus-visible:ring-offset-2 ${
+            className={`inline-flex h-10 items-center justify-center gap-2 rounded-lg border px-3 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111827] focus-visible:ring-offset-2 ${
               justAdded
-                ? 'border-[#111827] bg-[#111827] text-white'
-                : 'border-gray-200 bg-white text-[#111827] hover:border-[#111827] hover:bg-[#111827] hover:text-white'
+                ? 'min-w-0 flex-1 border-[#111827] bg-[#111827] text-white'
+                : 'w-10 shrink-0 border-gray-200 bg-white p-0 text-[#111827] hover:border-[#111827] hover:bg-[#111827] hover:text-white'
             }`}
           >
             {justAdded ? (
-              <Check className="h-4 w-4" strokeWidth={2.25} aria-hidden="true" />
+              <>
+                <Check className="h-4 w-4 shrink-0" strokeWidth={2.25} aria-hidden="true" />
+                <span>Añadido</span>
+              </>
             ) : (
               <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
             )}
