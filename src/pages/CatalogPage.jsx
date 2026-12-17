@@ -122,9 +122,6 @@ export default function CatalogPage({
         <h1 className="text-2xl font-semibold tracking-tight text-[#111827] sm:text-3xl">
           Catálogo
         </h1>
-        <p className="mt-1.5 text-sm leading-relaxed text-gray-500 sm:text-base">
-          {STORE_CONFIG.subtitle}
-        </p>
       </div>
 
       <CatalogFilters

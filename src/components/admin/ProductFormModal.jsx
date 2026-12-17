@@ -205,7 +205,7 @@ export default function ProductFormModal({
                   id="prod-category"
                   value={categoria}
                   onChange={(event) => setCategoria(event.target.value)}
-                  className="w-full appearance-none rounded-lg border border-gray-200 bg-[#F9FAFB] py-2.5 pr-9 pl-3.5 text-sm text-[#111827] focus:border-brand-lavender focus:bg-white focus:outline-none"
+                  className="select-control"
                 >
                   <option value="">Sin categoría</option>
                   {selectableCategories.map((cat) => (

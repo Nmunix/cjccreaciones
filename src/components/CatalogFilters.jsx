@@ -50,7 +50,7 @@ export default function CatalogFilters({
             value={selectedCategory}
             onChange={(event) => onSelectCategory(event.target.value)}
             disabled={isLoading && categories.length <= 1}
-            className="w-full appearance-none rounded-lg border border-gray-200 bg-[#F9FAFB] py-2.5 pr-10 pl-3.5 text-sm text-[#111827] transition-colors focus:border-brand-lavender focus:bg-white focus:outline-none disabled:opacity-60"
+            className="select-control disabled:opacity-60"
           >
             {categories.map((category) => (
               <option key={category} value={category}>

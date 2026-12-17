@@ -7,8 +7,6 @@
  */
 export const STORE_CONFIG = {
   name: 'CJC Creaciones',
-  subtitle: 'Piezas seleccionadas de diseño minimalista. Ordena directo por WhatsApp.',
-
   // Reemplaza por tu número con código de país, sin "+", espacios ni guiones (ej: 18095551234)
   whatsappNumber: import.meta.env.VITE_WHATSAPP_NUMBER?.trim() || '18095551234',
 
