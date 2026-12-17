@@ -1,0 +1,59 @@
+import { STORE_CONFIG } from '../config/store.js';
+
+export function formatPrice(amount) {
+  const numeric = Number(amount);
+  const safeValue = Number.isFinite(numeric) ? numeric : 0;
+
+  const formatted = new Intl.NumberFormat(STORE_CONFIG.locale, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(safeValue);
+
+  return `${STORE_CONFIG.currencySymbol}${formatted}`;
+}
+
+export function normalizeText(value) {
+  return String(value ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+export function sanitizePhoneNumber(rawPhone) {
+  return String(rawPhone ?? '').replace(/\D/g, '');
+}
+
+export function buildWhatsAppMessage(items, total) {
+  const products = items
+    .map((item) => `${Math.max(1, Number(item.cantidad) || 1)}x ${String(item.nombre ?? '').trim()}`)
+    .filter((name) => !/^\d+x\s*$/.test(name))
+    .join(', ');
+  const formattedTotal = new Intl.NumberFormat(STORE_CONFIG.locale, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(Number(total) || 0);
+
+  return `Hola, me gustaría realizar el siguiente pedido (${products}). *Total*: ${STORE_CONFIG.currencySymbol} ${formattedTotal} ¡Gracias!`;
+}
+
+export function buildWhatsAppContactUrl(message) {
+  const phone = sanitizePhoneNumber(STORE_CONFIG.whatsappNumber);
+  if (!phone || !String(message ?? '').trim()) return null;
+  return `https://wa.me/${phone}?text=${encodeURIComponent(String(message).trim())}`;
+}
+
+export function buildWhatsAppUrl(items, total) {
+  if (!Array.isArray(items) || items.length === 0) return null;
+  return buildWhatsAppContactUrl(buildWhatsAppMessage(items, total));
+}
+
+export function buildSingleProductWhatsAppUrl(product, quantity = 1) {
+  if (!product) return null;
+  const safeQty = Math.max(1, Math.min(99, Math.floor(Number(quantity) || 1)));
+  const unitPrice = Number(product.precio) || 0;
+  return buildWhatsAppUrl(
+    [{ nombre: product.nombre, precio: unitPrice, cantidad: safeQty }],
+    unitPrice * safeQty
+  );
+}
