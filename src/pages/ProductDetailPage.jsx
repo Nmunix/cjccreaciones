@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, MessageCircle, Minus, Plus, ShoppingBag } from 'lucide-react';
 import { Link, Navigate, useParams } from 'react-router';
 import ProductCard from '../components/ProductCard.jsx';
@@ -141,7 +141,16 @@ function ProductDetailContent({ product, onAddToCart }) {
 
 export default function ProductDetailPage({ onAddToCart, onQuickAdd }) {
   const { slug } = useParams();
-  const { products, isLoading, errorMessage } = useCatalog();
+  const { products, isLoading, errorMessage, loadAllProducts, isDemoMode } = useCatalog();
+  const didLoadAllRef = useRef(false);
+  const [isLoadingAllProducts, setIsLoadingAllProducts] = useState(false);
+
+  useEffect(() => {
+    if (isLoading || isDemoMode || didLoadAllRef.current) return;
+    didLoadAllRef.current = true;
+    setIsLoadingAllProducts(true);
+    loadAllProducts().finally(() => setIsLoadingAllProducts(false));
+  }, [isLoading, isDemoMode, loadAllProducts]);
 
   const product = useMemo(
     () => products.find((item) => {
@@ -176,7 +185,7 @@ export default function ProductDetailPage({ onAddToCart, onQuickAdd }) {
         </Link>
       </nav>
 
-      {isLoading ? (
+      {isLoading || isLoadingAllProducts ? (
         <ProductDetailSkeleton />
       ) : !product ? (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-gray-100 bg-[#F9FAFB] px-6 py-20 text-center">
