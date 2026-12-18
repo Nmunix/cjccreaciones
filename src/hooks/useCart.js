@@ -25,6 +25,8 @@ function readStoredCart() {
         precio: Number(item.precio) || 0,
         imagen_url: typeof item.imagen_url === 'string' ? item.imagen_url : '',
         categoria: typeof item.categoria === 'string' ? item.categoria : '',
+        opciones: item.opciones && typeof item.opciones === 'object' ? item.opciones : {},
+        cartKey: item.cartKey || `${item.id}:${JSON.stringify(item.opciones || {})}`,
         cantidad: Math.min(99, Math.floor(Number(item.cantidad))),
       }));
   } catch {
@@ -43,13 +45,12 @@ export function useCart() {
     }
   }, [items]);
 
-  const addItem = useCallback((product, quantity = 1) => {
+  const addItem = useCallback((product, quantity = 1, opciones = {}) => {
     const amount = Math.max(1, Math.min(99, Math.floor(Number(quantity) || 1)));
+    const cartKey = `${product.id}:${JSON.stringify(opciones)}`;
 
     setItems((current) => {
-      const existingIndex = current.findIndex(
-        (item) => String(item.id) === String(product.id)
-      );
+      const existingIndex = current.findIndex((item) => item.cartKey === cartKey);
 
       if (existingIndex === -1) {
         return [
@@ -60,6 +61,8 @@ export function useCart() {
             precio: Number(product.precio) || 0,
             imagen_url: product.imagen_url || '',
             categoria: product.categoria || '',
+            opciones,
+            cartKey,
             cantidad: amount,
           },
         ];
@@ -73,19 +76,19 @@ export function useCart() {
     });
   }, []);
 
-  const updateQuantity = useCallback((productId, delta) => {
+  const updateQuantity = useCallback((productKey, delta) => {
     setItems((current) =>
       current.map((item) => {
-        if (String(item.id) !== String(productId)) return item;
+        if (String(item.cartKey ?? item.id) !== String(productKey)) return item;
         const nextQty = Math.max(1, Math.min(99, item.cantidad + delta));
         return { ...item, cantidad: nextQty };
       })
     );
   }, []);
 
-  const removeItem = useCallback((productId) => {
+  const removeItem = useCallback((productKey) => {
     setItems((current) =>
-      current.filter((item) => String(item.id) !== String(productId))
+      current.filter((item) => String(item.cartKey ?? item.id) !== String(productKey))
     );
   }, []);
 

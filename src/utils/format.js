@@ -26,7 +26,12 @@ export function sanitizePhoneNumber(rawPhone) {
 
 export function buildWhatsAppMessage(items, total) {
   const products = items
-    .map((item) => `${Math.max(1, Number(item.cantidad) || 1)}x ${String(item.nombre ?? '').trim()}`)
+    .map((item) => {
+      const optionSummary = item.opciones && Object.keys(item.opciones).length
+        ? ` (${Object.entries(item.opciones).map(([key, value]) => `${key}: ${value}`).join(', ')})`
+        : '';
+      return `${Math.max(1, Number(item.cantidad) || 1)}x ${String(item.nombre ?? '').trim()}${optionSummary}`;
+    })
     .filter((name) => !/^\d+x\s*$/.test(name))
     .join(', ');
   const formattedTotal = new Intl.NumberFormat(STORE_CONFIG.locale, {
@@ -48,12 +53,12 @@ export function buildWhatsAppUrl(items, total) {
   return buildWhatsAppContactUrl(buildWhatsAppMessage(items, total));
 }
 
-export function buildSingleProductWhatsAppUrl(product, quantity = 1) {
+export function buildSingleProductWhatsAppUrl(product, quantity = 1, options = {}) {
   if (!product) return null;
   const safeQty = Math.max(1, Math.min(99, Math.floor(Number(quantity) || 1)));
   const unitPrice = Number(product.precio) || 0;
   return buildWhatsAppUrl(
-    [{ nombre: product.nombre, precio: unitPrice, cantidad: safeQty }],
+    [{ nombre: product.nombre, precio: unitPrice, cantidad: safeQty, opciones: options }],
     unitPrice * safeQty
   );
 }

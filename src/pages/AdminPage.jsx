@@ -32,6 +32,7 @@ export default function AdminPage() {
   const {
     products,
     featuredProducts,
+    loadAllProducts,
     categories,
     categoryNames,
     isLoading,
@@ -71,10 +72,17 @@ export default function AdminPage() {
   const [busyProductId, setBusyProductId] = useState(null);
   const [feedback, setFeedback] = useState(null);
   const feedbackTimerRef = useRef(null);
+  const hasLoadedAdminProductsRef = useRef(false);
 
   useEffect(() => {
     document.title = `Administración — ${STORE_CONFIG.name}`;
   }, []);
+
+  useEffect(() => {
+    if (isDemoMode || hasLoadedAdminProductsRef.current) return;
+    hasLoadedAdminProductsRef.current = true;
+    loadAllProducts();
+  }, [isDemoMode, loadAllProducts]);
 
   useEffect(() => {
     if (isDemoMode || !supabase) return;

@@ -1,0 +1,77 @@
+import { useEffect, useMemo, useState } from 'react';
+import { ArrowLeft } from 'lucide-react';
+import { Link, useParams } from 'react-router';
+import ProductCard from '../components/ProductCard.jsx';
+import ProductDetailModal from '../components/ProductDetailModal.jsx';
+import ServicesSection from '../components/ServicesSection.jsx';
+import { useCatalog } from '../context/CatalogContext.jsx';
+
+function slugify(value) {
+  return String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
+function getAttributeValues(value) {
+  const values = Array.isArray(value) ? value : [value];
+  return values.filter((item) => item !== null && item !== undefined && String(item).trim() !== '').map(String);
+}
+
+export default function CategoryPage({ onQuickAdd, onAddToCart }) {
+  const { slug } = useParams();
+  const { categories, loadProductsByCategory, isLoading: categoriesLoading, isDemoMode } = useCatalog();
+  const category = categories.find((item) => slugify(item.slug || item.nombre) === slug);
+  const isServices = slug === 'servicios';
+  const [products, setProducts] = useState([]);
+  const [loadingProducts, setLoadingProducts] = useState(!isServices);
+  const [error, setError] = useState('');
+  const [filters, setFilters] = useState({});
+  const [selectedProduct, setSelectedProduct] = useState(null);
+
+  useEffect(() => {
+    if (!category || isServices) return;
+    let active = true;
+    setLoadingProducts(true);
+    setError('');
+    setFilters({});
+    loadProductsByCategory(category.nombre).then((result) => {
+      if (!active) return;
+      setProducts(result.data || []);
+      setError(result.error || '');
+      setLoadingProducts(false);
+    });
+    return () => { active = false; };
+  }, [category?.id, category?.nombre, isServices, loadProductsByCategory]);
+
+  const filterDefinitions = useMemo(() => {
+    const valuesByKey = new Map();
+    for (const product of products) {
+      for (const [key, rawValue] of Object.entries(product.atributos || {})) {
+        const values = valuesByKey.get(key) || new Set();
+        getAttributeValues(rawValue).forEach((value) => values.add(value));
+        valuesByKey.set(key, values);
+      }
+    }
+    return [...valuesByKey.entries()].map(([key, values]) => ({ key, values: [...values].sort((a,b) => a.localeCompare(b, 'es')) })).filter((item) => item.values.length > 1);
+  }, [products]);
+
+  const visibleProducts = useMemo(() => products.filter((product) => Object.entries(filters).every(([key, selected]) => {
+    if (!selected) return true;
+    return getAttributeValues(product.atributos?.[key]).includes(selected);
+  })), [products, filters]);
+
+  useEffect(() => { document.title = `${isServices ? 'Servicios' : category?.nombre || 'Categoría'} — CJC Creaciones`; }, [category?.nombre, isServices]);
+
+  if (categoriesLoading) return <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-12"><div className="h-8 w-56 animate-pulse rounded bg-gray-100"/><div className="mt-8 grid grid-cols-2 gap-5 md:grid-cols-4">{Array.from({length:8},(_,i)=><div key={i} className="aspect-square animate-pulse rounded-xl bg-gray-100"/>)}</div></main>;
+  if (!category && !isServices) return <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-16"><Link to="/" className="text-sm text-gray-600">← Volver a categorías</Link><h1 className="mt-6 text-2xl font-semibold">Categoría no encontrada</h1></main>;
+
+  return (
+    <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
+      <Link to="/" className="inline-flex items-center gap-2 rounded-md text-sm font-medium text-gray-500 hover:text-[#111827]"><ArrowLeft className="h-4 w-4"/>Volver a categorías</Link>
+      <h1 className="mt-5 text-2xl font-semibold tracking-tight text-[#111827] sm:text-3xl">{isServices ? 'Servicios' : category.nombre}</h1>
+      {isServices ? <div className="mt-6"><ServicesSection /></div> : <>
+        {filterDefinitions.length > 0 && <div className="mt-5 flex flex-wrap gap-3">{filterDefinitions.map(({key, values}) => <label key={key} className="flex items-center gap-2 rounded-full border border-gray-200 bg-white px-3 py-1.5 text-xs text-gray-600"><span className="capitalize">{key}</span><select value={filters[key] || ''} onChange={(event) => setFilters((current) => ({...current, [key]: event.target.value}))} className="max-w-36 bg-transparent font-medium text-[#111827] outline-none"><option value="">Todos</option>{values.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>)}</div>}
+        {loadingProducts ? <div className="mt-7 grid grid-cols-2 gap-4 md:grid-cols-4">{Array.from({length:8},(_,i)=><div key={i} className="animate-pulse"><div className="aspect-square rounded-xl bg-gray-100"/><div className="mt-3 h-4 w-2/3 rounded bg-gray-100"/><div className="mt-2 h-4 w-1/3 rounded bg-gray-100"/></div>)}</div> : error ? <p role="alert" className="mt-8 rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}</p> : visibleProducts.length ? <div className="mt-7 grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 md:gap-x-6 md:gap-y-10 lg:grid-cols-4">{visibleProducts.map((product) => <ProductCard key={product.id} product={product} onQuickAdd={onQuickAdd} onProductSelect={setSelectedProduct}/>)}</div> : <p className="mt-8 rounded-xl border border-gray-100 bg-[#F9FAFB] px-5 py-12 text-center text-sm text-gray-500">{isDemoMode ? 'No hay productos en esta categoría.' : 'No se encontraron productos en esta categoría.'}</p>}
+      </>}
+      {selectedProduct && <ProductDetailModal product={selectedProduct} onClose={() => setSelectedProduct(null)} onAddToCart={onAddToCart}/>}
+    </main>
+  );
+}

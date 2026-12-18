@@ -1,13 +1,15 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
-import { Navigate, Route, Routes, useLocation } from 'react-router';
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 import CartDrawer from './components/CartDrawer.jsx';
 import Footer from './components/Footer.jsx';
 import Header from './components/Header.jsx';
 import { CatalogProvider } from './context/CatalogContext.jsx';
 import { ServicesProvider } from './context/ServicesContext.jsx';
 import { useCart } from './hooks/useCart.js';
-import CatalogPage, { ALL_CATEGORY } from './pages/CatalogPage.jsx';
+import CatalogPage from './pages/CatalogPage.jsx';
 const ProductDetailPage = lazy(() => import('./pages/ProductDetailPage.jsx'));
+const CategoryPage = lazy(() => import('./pages/CategoryPage.jsx'));
+const SearchResultsPage = lazy(() => import('./pages/SearchResultsPage.jsx'));
 const AdminPage = lazy(() => import('./pages/AdminPage.jsx'));
 
 function ScrollToTop() {
@@ -21,10 +23,9 @@ function ScrollToTop() {
 }
 
 export default function App() {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState(ALL_CATEGORY);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
 
   const {
     items,
@@ -48,12 +49,15 @@ export default function App() {
   }, [isCartOpen]);
 
   function handleLogoClick() {
-    setSearchQuery('');
-    setSelectedCategory(ALL_CATEGORY);
+    // The home link itself returns to the root route from any screen.
   }
 
-  function handleAddAndOpenCart(product, quantity) {
-    addItem(product, quantity);
+  function handleSearch(query) {
+    navigate(`/buscar?q=${encodeURIComponent(query)}`);
+  }
+
+  function handleAddAndOpenCart(product, quantity, options) {
+    addItem(product, quantity, options);
     setIsCartOpen(true);
   }
 
@@ -66,6 +70,7 @@ export default function App() {
           totalItems={totalItems}
           onOpenCart={() => setIsCartOpen(true)}
           onLogoClick={handleLogoClick}
+          onSearch={handleSearch}
         />
 
         <div key={location.pathname} className="page-transition flex flex-1 flex-col">
@@ -73,14 +78,16 @@ export default function App() {
           <Route
             path="/"
             element={
-              <CatalogPage
-                searchQuery={searchQuery}
-                onSearchChange={setSearchQuery}
-                selectedCategory={selectedCategory}
-                onSelectCategory={setSelectedCategory}
-                onQuickAdd={(product) => addItem(product, 1)}
-              />
+              <CatalogPage />
             }
+          />
+          <Route
+            path="/buscar"
+            element={<Suspense fallback={<main className="mx-auto w-full max-w-7xl flex-1 px-4 py-16 text-sm text-gray-500">Buscando productos...</main>}><SearchResultsPage onQuickAdd={(product) => addItem(product, 1)} onAddToCart={handleAddAndOpenCart} /></Suspense>}
+          />
+          <Route
+            path="/categoria/:slug"
+            element={<Suspense fallback={<main className="mx-auto w-full max-w-7xl flex-1 px-4 py-16 text-sm text-gray-500">Cargando categoría...</main>}><CategoryPage onQuickAdd={(product) => addItem(product, 1)} onAddToCart={handleAddAndOpenCart} /></Suspense>}
           />
           <Route
             path="/producto/:slug"

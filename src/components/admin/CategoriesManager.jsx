@@ -12,6 +12,7 @@ export default function CategoriesManager({
   onFeedback,
 }) {
   const [newName, setNewName] = useState('');
+  const [newImageUrl, setNewImageUrl] = useState('');
   const [isCreating, setIsCreating] = useState(false);
 
   const [editingId, setEditingId] = useState(null);
@@ -29,13 +30,14 @@ export default function CategoriesManager({
     if (!newName.trim()) return;
 
     setIsCreating(true);
-    const result = await onCreate(newName);
+    const result = await onCreate(newName, newImageUrl);
     setIsCreating(false);
 
     if (result.error) {
       onFeedback('error', result.error);
     } else {
       setNewName('');
+      setNewImageUrl('');
       onFeedback('success', `Categoría "${result.data.nombre}" añadida.`);
     }
   }
@@ -86,6 +88,10 @@ export default function CategoriesManager({
             placeholder="Nueva categoría (ej. Personalizados, Hogar...)"
             className="w-full rounded-lg border border-gray-200 bg-[#F9FAFB] px-3.5 py-2.5 text-sm text-[#111827] placeholder:text-gray-400 focus:border-brand-lavender focus:bg-white focus:outline-none disabled:opacity-60"
           />
+        </div>
+        <div className="flex-1">
+          <label htmlFor="new-category-image" className="sr-only">URL de imagen de categoría</label>
+          <input id="new-category-image" type="url" value={newImageUrl} disabled={isReadOnly || isCreating} onChange={(event) => setNewImageUrl(event.target.value)} placeholder="URL de imagen (opcional)" className="w-full rounded-lg border border-gray-200 bg-[#F9FAFB] px-3.5 py-2.5 text-sm text-[#111827] placeholder:text-gray-400 focus:border-brand-lavender focus:bg-white focus:outline-none disabled:opacity-60" />
         </div>
         <button
           type="submit"

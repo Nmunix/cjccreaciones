@@ -12,12 +12,12 @@ const MAX_DEMO_IMAGE_BYTES = 450 * 1024;
 
 const CatalogContext = createContext(null);
 
+function slugifyCategory(value) {
+  return String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
 function sortByNombre(list) {
-  return [...list].sort((a, b) =>
-    String(a?.nombre ?? '').localeCompare(String(b?.nombre ?? ''), 'es', {
-      sensitivity: 'base',
-    })
-  );
+  return [...list].sort((a, b) => String(a?.nombre ?? '').localeCompare(String(b?.nombre ?? ''), 'es', { sensitivity: 'base' }));
 }
 
 function readDemoStorage(key, fallback) {
@@ -49,32 +49,22 @@ function normalizeProductRow(row) {
     categoria: row.categoria ? String(row.categoria).trim() : '',
     imagen_url: row.imagen_url ? String(row.imagen_url).trim() : '',
     destacado: Boolean(row.destacado),
+    atributos: row.atributos && typeof row.atributos === 'object' ? row.atributos : {},
   };
 }
 
 function isMissingColumnError(error, columnName) {
   const msg = String(error?.message ?? '').toLowerCase();
-  return (
-    error?.code === '42703' ||
-    error?.code === 'PGRST204' ||
-    msg.includes(columnName.toLowerCase())
-  );
+  return error?.code === '42703' || error?.code === 'PGRST204' || msg.includes(columnName.toLowerCase());
 }
 
 function isMissingTableError(error, tableName) {
   const msg = String(error?.message ?? '').toLowerCase();
-  return (
-    error?.code === '42P01' ||
-    error?.code === 'PGRST205' ||
-    (msg.includes('could not find the table') && msg.includes(tableName.toLowerCase())) ||
-    (msg.includes('does not exist') && msg.includes(tableName.toLowerCase()))
-  );
+  return error?.code === '42P01' || error?.code === 'PGRST205' || (msg.includes('could not find the table') && msg.includes(tableName.toLowerCase())) || (msg.includes('does not exist') && msg.includes(tableName.toLowerCase()));
 }
 
 function generateLocalId(prefix) {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
-  }
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
@@ -88,568 +78,258 @@ function fileToDataUrl(file) {
 }
 
 export function CatalogProvider({ children }) {
-  const [products, setProducts] = useState(() =>
-    isSupabaseConfigured
-      ? []
-      : sortByNombre(readDemoStorage(DEMO_PRODUCTS_KEY, DEMO_PRODUCTS).map(normalizeProductRow))
-  );
-  const [categories, setCategories] = useState(() =>
-    isSupabaseConfigured
-      ? []
-      : sortByNombre(readDemoStorage(DEMO_CATEGORIES_KEY, DEMO_CATEGORIES))
-  );
+  const [products, setProducts] = useState(() => isSupabaseConfigured ? [] : sortByNombre(readDemoStorage(DEMO_PRODUCTS_KEY, DEMO_PRODUCTS).map(normalizeProductRow)));
+  const [categories, setCategories] = useState(() => isSupabaseConfigured ? [] : sortByNombre(readDemoStorage(DEMO_CATEGORIES_KEY, DEMO_CATEGORIES)));
   const [isLoading, setIsLoading] = useState(isSupabaseConfigured);
   const [errorMessage, setErrorMessage] = useState('');
-  const [schemaWarnings, setSchemaWarnings] = useState({
-    missingDestacado: false,
-    missingCategoriasTable: false,
-  });
+  const [schemaWarnings, setSchemaWarnings] = useState({ missingDestacado: false, missingCategoriasTable: false });
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
-    if (!isSupabaseConfigured || !supabase) return;
-
+    if (!isSupabaseConfigured || !supabase) return undefined;
     let cancelled = false;
-
     async function loadCatalog() {
       setIsLoading(true);
       setErrorMessage('');
-
       let missingDestacado = false;
       let missingCategoriasTable = false;
-
-      let productsRes = await supabase
-        .from('productos')
-        .select('id, nombre, precio, descripcion, categoria, imagen_url, destacado')
-        .order('nombre', { ascending: true });
-
+      let productsRes = await supabase.from('productos').select('id, nombre, precio, descripcion, categoria, imagen_url, destacado, atributos').eq('destacado', true).order('nombre');
+      if (productsRes.error && isMissingColumnError(productsRes.error, 'atributos')) {
+        productsRes = await supabase.from('productos').select('id, nombre, precio, descripcion, categoria, imagen_url, destacado').eq('destacado', true).order('nombre');
+      }
       if (productsRes.error && isMissingColumnError(productsRes.error, 'destacado')) {
         missingDestacado = true;
-        productsRes = await supabase
-          .from('productos')
-          .select('id, nombre, precio, descripcion, categoria, imagen_url')
-          .order('nombre', { ascending: true });
+        productsRes = await supabase.from('productos').select('id, nombre, precio, descripcion, categoria, imagen_url').order('nombre').limit(8);
       }
-
       if (cancelled) return;
-
       if (productsRes.error) {
-        setErrorMessage(
-          'No pudimos cargar el catálogo desde Supabase. Verifica tu conexión, VITE_SUPABASE_PUBLISHABLE_KEY y las políticas de lectura de la tabla "productos".'
-        );
+        setErrorMessage('No pudimos cargar el catálogo destacado desde Supabase. Verifica la conexión y las políticas de lectura.');
         setProducts([]);
         setCategories([]);
         setSchemaWarnings({ missingDestacado, missingCategoriasTable });
         setIsLoading(false);
         return;
       }
-
-      const loadedProducts = sortByNombre(
-        (productsRes.data ?? []).map(normalizeProductRow)
-      );
-
-      const categoriesRes = await supabase
-        .from('categorias')
-        .select('id, nombre')
-        .order('nombre', { ascending: true });
-
+      const loadedProducts = sortByNombre((productsRes.data ?? []).map(normalizeProductRow));
+      let categoriesRes = await supabase.from('categorias').select('id, nombre, slug, imagen_url, orden').order('orden', { ascending: true });
+      if (categoriesRes.error && ['slug', 'imagen_url', 'orden'].some((column) => isMissingColumnError(categoriesRes.error, column))) {
+        categoriesRes = await supabase.from('categorias').select('id, nombre').order('nombre', { ascending: true });
+      }
       if (cancelled) return;
-
       let loadedCategories = [];
       if (categoriesRes.error) {
-        if (isMissingTableError(categoriesRes.error, 'categorias')) {
-          missingCategoriasTable = true;
-        }
-        const unique = new Set();
-        for (const item of loadedProducts) {
-          if (item.categoria) unique.add(item.categoria);
-        }
-        loadedCategories = sortByNombre(
-          Array.from(unique).map((nombre) => ({ id: nombre, nombre }))
-        );
+        if (isMissingTableError(categoriesRes.error, 'categorias')) missingCategoriasTable = true;
+        const unique = new Set(loadedProducts.map((item) => item.categoria).filter(Boolean));
+        loadedCategories = sortByNombre([...unique].map((nombre) => ({ id: nombre, nombre, slug: slugifyCategory(nombre), imagen_url: '' })));
       } else {
-        loadedCategories = sortByNombre(
-          (categoriesRes.data ?? []).map((row) => ({
-            id: row.id,
-            nombre: String(row.nombre ?? '').trim(),
-          }))
-        );
+        loadedCategories = (categoriesRes.data ?? []).map((row) => ({ id: row.id, nombre: String(row.nombre ?? '').trim(), slug: String(row.slug || '').trim(), imagen_url: String(row.imagen_url || '').trim(), orden: Number(row.orden) || 0 })).sort((a, b) => a.orden - b.orden || a.nombre.localeCompare(b.nombre, 'es'));
       }
-
       setProducts(loadedProducts);
       setCategories(loadedCategories);
       setSchemaWarnings({ missingDestacado, missingCategoriasTable });
       setIsLoading(false);
     }
-
     loadCatalog();
-
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, [reloadKey]);
 
-  const reload = useCallback(() => {
-    setReloadKey((count) => count + 1);
-  }, []);
-
-  const persistDemoProducts = useCallback((updater) => {
-    setProducts((current) => {
-      const next = sortByNombre(updater(current));
-      writeDemoStorage(DEMO_PRODUCTS_KEY, next);
-      return next;
-    });
-  }, []);
-
-  const persistDemoCategories = useCallback((updater) => {
-    setCategories((current) => {
-      const next = sortByNombre(updater(current));
-      writeDemoStorage(DEMO_CATEGORIES_KEY, next);
-      return next;
-    });
-  }, []);
-
-  const createProduct = useCallback(
-    async (input) => {
-      const nombre = String(input.nombre ?? '').trim();
-      const precio = Number(input.precio);
-      const categoria = String(input.categoria ?? '').trim();
-      const descripcion = String(input.descripcion ?? '').trim();
-      const imagen_url = String(input.imagen_url ?? '').trim();
-      const destacado = Boolean(input.destacado);
-
-      if (!nombre) return { error: 'El nombre del producto es obligatorio.' };
-      if (!Number.isFinite(precio) || precio < 0) {
-        return { error: 'Ingresa un precio válido mayor o igual a 0.' };
-      }
-
-      if (!isSupabaseConfigured || !supabase) {
-        const created = normalizeProductRow({
-          id: generateLocalId('demo'),
-          nombre,
-          precio,
-          categoria,
-          descripcion,
-          imagen_url,
-          destacado,
-        });
-        persistDemoProducts((current) => [...current, created]);
-        return { data: created, error: null };
-      }
-
-      const payload = {
-        nombre,
-        precio,
-        categoria: categoria || null,
-        descripcion: descripcion || null,
-        imagen_url: imagen_url || null,
-      };
-      if (!schemaWarnings.missingDestacado) {
-        payload.destacado = destacado;
-      }
-
-      const selectCols = schemaWarnings.missingDestacado
-        ? 'id, nombre, precio, descripcion, categoria, imagen_url'
-        : 'id, nombre, precio, descripcion, categoria, imagen_url, destacado';
-
-      const { data, error } = await supabase
-        .from('productos')
-        .insert(payload)
-        .select(selectCols)
-        .single();
-
-      if (error) {
-        return { error: error.message || 'No se pudo crear el producto.' };
-      }
-
-      const normalized = normalizeProductRow(data);
-      setProducts((current) => sortByNombre([...current, normalized]));
-      return { data: normalized, error: null };
-    },
-    [persistDemoProducts, schemaWarnings.missingDestacado]
-  );
-
-  const updateProduct = useCallback(
-    async (id, input) => {
-      const nombre = String(input.nombre ?? '').trim();
-      const precio = Number(input.precio);
-      const categoria = String(input.categoria ?? '').trim();
-      const descripcion = String(input.descripcion ?? '').trim();
-      const imagen_url = String(input.imagen_url ?? '').trim();
-      const destacado = Boolean(input.destacado);
-
-      if (!nombre) return { error: 'El nombre del producto es obligatorio.' };
-      if (!Number.isFinite(precio) || precio < 0) {
-        return { error: 'Ingresa un precio válido mayor o igual a 0.' };
-      }
-
-      if (!isSupabaseConfigured || !supabase) {
-        const updated = normalizeProductRow({
-          id,
-          nombre,
-          precio,
-          categoria,
-          descripcion,
-          imagen_url,
-          destacado,
-        });
-        persistDemoProducts((current) =>
-          current.map((item) => (String(item.id) === String(id) ? updated : item))
-        );
-        return { data: updated, error: null };
-      }
-
-      const payload = {
-        nombre,
-        precio,
-        categoria: categoria || null,
-        descripcion: descripcion || null,
-        imagen_url: imagen_url || null,
-      };
-      if (!schemaWarnings.missingDestacado) {
-        payload.destacado = destacado;
-      }
-
-      const selectCols = schemaWarnings.missingDestacado
-        ? 'id, nombre, precio, descripcion, categoria, imagen_url'
-        : 'id, nombre, precio, descripcion, categoria, imagen_url, destacado';
-
-      const { data, error } = await supabase
-        .from('productos')
-        .update(payload)
-        .eq('id', id)
-        .select(selectCols);
-
-      if (error) {
-        return { error: error.message || 'No se pudo actualizar el producto.' };
-      }
-
-      if (!data || data.length === 0) {
-        return {
-          error:
-            'No se pudo actualizar el producto. Verifica tu sesión y las políticas RLS de escritura en Supabase.',
-        };
-      }
-
-      const normalized = normalizeProductRow(data[0]);
-      setProducts((current) =>
-        sortByNombre(
-          current.map((item) => (String(item.id) === String(id) ? normalized : item))
-        )
-      );
-      return { data: normalized, error: null };
-    },
-    [persistDemoProducts, schemaWarnings.missingDestacado]
-  );
-
-  const toggleFeatured = useCallback(
-    async (product) => {
-      if (isSupabaseConfigured && schemaWarnings.missingDestacado) {
-        return {
-          error:
-            'Ejecuta supabase/schema.sql para agregar la columna "destacado" a tu tabla productos.',
-        };
-      }
-
-      const nextValue = !product.destacado;
-
-      if (!isSupabaseConfigured || !supabase) {
-        persistDemoProducts((current) =>
-          current.map((item) =>
-            String(item.id) === String(product.id)
-              ? { ...item, destacado: nextValue }
-              : item
-          )
-        );
-        return { error: null };
-      }
-
-      const { data, error } = await supabase
-        .from('productos')
-        .update({ destacado: nextValue })
-        .eq('id', product.id)
-        .select('id, destacado');
-
-      if (error) {
-        return { error: error.message || 'No se pudo actualizar el estado destacado.' };
-      }
-
-      if (!data || data.length === 0) {
-        return {
-          error: 'Sin permisos para modificar este producto. Revisa tus políticas RLS.',
-        };
-      }
-
-      setProducts((current) =>
-        current.map((item) =>
-          String(item.id) === String(product.id)
-            ? { ...item, destacado: nextValue }
-            : item
-        )
-      );
-      return { error: null };
-    },
-    [persistDemoProducts, schemaWarnings.missingDestacado]
-  );
-
-  const deleteProduct = useCallback(
-    async (id) => {
-      if (!isSupabaseConfigured || !supabase) {
-        persistDemoProducts((current) =>
-          current.filter((item) => String(item.id) !== String(id))
-        );
-        return { error: null };
-      }
-
-      const { data, error } = await supabase
-        .from('productos')
-        .delete()
-        .eq('id', id)
-        .select('id');
-
-      if (error) {
-        return { error: error.message || 'No se pudo eliminar el producto.' };
-      }
-
-      if (!data || data.length === 0) {
-        return {
-          error: 'No se pudo eliminar el producto. Verifica tus políticas RLS en Supabase.',
-        };
-      }
-
-      setProducts((current) => current.filter((item) => String(item.id) !== String(id)));
-      return { error: null };
-    },
-    [persistDemoProducts]
-  );
-
-  const createCategory = useCallback(
-    async (rawName) => {
-      const nombre = String(rawName ?? '').trim();
-      if (!nombre) return { error: 'Escribe el nombre de la categoría.' };
-
-      const exists = categories.some(
-        (cat) => normalizeText(cat.nombre) === normalizeText(nombre)
-      );
-      if (exists) return { error: `La categoría "${nombre}" ya existe.` };
-
-      if (!isSupabaseConfigured || !supabase) {
-        const created = { id: generateLocalId('cat'), nombre };
-        persistDemoCategories((current) => [...current, created]);
-        return { data: created, error: null };
-      }
-
-      if (schemaWarnings.missingCategoriasTable) {
-        return {
-          error:
-            'Primero ejecuta supabase/schema.sql para crear la tabla "categorias" en Supabase.',
-        };
-      }
-
-      const { data, error } = await supabase
-        .from('categorias')
-        .insert({ nombre })
-        .select('id, nombre')
-        .single();
-
-      if (error) {
-        return { error: error.message || 'No se pudo crear la categoría.' };
-      }
-
-      setCategories((current) =>
-        sortByNombre([...current, { id: data.id, nombre: data.nombre }])
-      );
+  const loadAllProducts = useCallback(async () => {
+    if (!isSupabaseConfigured || !supabase) return { data: products, error: null };
+    setIsLoading(true);
+    try {
+      let response = await supabase.from('productos').select('id, nombre, precio, descripcion, categoria, imagen_url, destacado, atributos').order('nombre');
+      if (response.error && isMissingColumnError(response.error, 'atributos')) response = await supabase.from('productos').select('id, nombre, precio, descripcion, categoria, imagen_url, destacado').order('nombre');
+      if (response.error && isMissingColumnError(response.error, 'destacado')) response = await supabase.from('productos').select('id, nombre, precio, descripcion, categoria, imagen_url').order('nombre');
+      if (response.error) return { data: [], error: response.error.message };
+      const data = sortByNombre((response.data ?? []).map(normalizeProductRow));
+      setProducts(data);
       return { data, error: null };
-    },
-    [categories, persistDemoCategories, schemaWarnings.missingCategoriasTable]
-  );
+    } finally {
+      setIsLoading(false);
+    }
+  }, [products]);
 
-  const renameCategory = useCallback(
-    async (category, rawNewName) => {
-      const newName = String(rawNewName ?? '').trim();
-      const oldName = category.nombre;
+  const loadProductsByCategory = useCallback(async (categoryName) => {
+    if (!isSupabaseConfigured || !supabase) return { data: sortByNombre(products.filter((product) => normalizeText(product.categoria) === normalizeText(categoryName))), error: null };
+    let response = await supabase.from('productos').select('id, nombre, precio, descripcion, categoria, imagen_url, destacado, atributos').eq('categoria', categoryName).order('nombre');
+    if (response.error && isMissingColumnError(response.error, 'atributos')) response = await supabase.from('productos').select('id, nombre, precio, descripcion, categoria, imagen_url, destacado').eq('categoria', categoryName).order('nombre');
+    if (response.error && isMissingColumnError(response.error, 'destacado')) response = await supabase.from('productos').select('id, nombre, precio, descripcion, categoria, imagen_url').eq('categoria', categoryName).order('nombre');
+    return response.error ? { data: [], error: response.error.message } : { data: sortByNombre((response.data ?? []).map(normalizeProductRow)), error: null };
+  }, [products]);
 
-      if (!newName) return { error: 'El nombre no puede estar vacío.' };
-      if (newName === oldName) return { error: null };
+  const searchProducts = useCallback(async (term) => {
+    const clean = String(term ?? '').trim().replace(/[,%()]/g, ' ').replace(/\s+/g, ' ');
+    if (!clean) return { data: [], error: null };
+    if (!isSupabaseConfigured || !supabase) {
+      const query = normalizeText(clean);
+      return { data: sortByNombre(products.filter((product) => normalizeText(product.nombre).includes(query) || normalizeText(product.descripcion).includes(query))), error: null };
+    }
+    const pattern = `*${clean.replace(/[*\\]/g, '')}*`;
+    let response = await supabase.from('productos').select('id, nombre, precio, descripcion, categoria, imagen_url, destacado, atributos').or(`nombre.ilike.${pattern},descripcion.ilike.${pattern}`).order('nombre').limit(100);
+    if (response.error && isMissingColumnError(response.error, 'atributos')) response = await supabase.from('productos').select('id, nombre, precio, descripcion, categoria, imagen_url, destacado').or(`nombre.ilike.${pattern},descripcion.ilike.${pattern}`).order('nombre').limit(100);
+    if (response.error && isMissingColumnError(response.error, 'destacado')) response = await supabase.from('productos').select('id, nombre, precio, descripcion, categoria, imagen_url').or(`nombre.ilike.${pattern},descripcion.ilike.${pattern}`).order('nombre').limit(100);
+    return response.error ? { data: [], error: response.error.message } : { data: sortByNombre((response.data ?? []).map(normalizeProductRow)), error: null };
+  }, [products]);
 
-      const exists = categories.some(
-        (cat) =>
-          String(cat.id) !== String(category.id) &&
-          normalizeText(cat.nombre) === normalizeText(newName)
-      );
-      if (exists) return { error: `Ya existe una categoría llamada "${newName}".` };
+  const reload = useCallback(() => setReloadKey((count) => count + 1), []);
+  const persistDemoProducts = useCallback((updater) => {
+    setProducts((current) => { const next = sortByNombre(updater(current)); writeDemoStorage(DEMO_PRODUCTS_KEY, next); return next; });
+  }, []);
+  const persistDemoCategories = useCallback((updater) => {
+    setCategories((current) => { const next = sortByNombre(updater(current)); writeDemoStorage(DEMO_CATEGORIES_KEY, next); return next; });
+  }, []);
 
-      if (!isSupabaseConfigured || !supabase) {
-        persistDemoCategories((current) =>
-          current.map((cat) =>
-            String(cat.id) === String(category.id) ? { ...cat, nombre: newName } : cat
-          )
-        );
-        persistDemoProducts((current) =>
-          current.map((item) =>
-            item.categoria === oldName ? { ...item, categoria: newName } : item
-          )
-        );
-        return { error: null };
-      }
+  const createProduct = useCallback(async (input) => {
+    const nombre = String(input.nombre ?? '').trim();
+    const precio = Number(input.precio);
+    const categoria = String(input.categoria ?? '').trim();
+    const descripcion = String(input.descripcion ?? '').trim();
+    const imagen_url = String(input.imagen_url ?? '').trim();
+    const destacado = Boolean(input.destacado);
+    const atributos = input.atributos && typeof input.atributos === 'object' ? input.atributos : {};
+    if (!nombre) return { error: 'El nombre del producto es obligatorio.' };
+    if (!Number.isFinite(precio) || precio < 0) return { error: 'Ingresa un precio válido mayor o igual a 0.' };
+    if (!isSupabaseConfigured || !supabase) {
+      const created = normalizeProductRow({ id: generateLocalId('demo'), nombre, precio, categoria, descripcion, imagen_url, destacado, atributos });
+      persistDemoProducts((current) => [...current, created]);
+      return { data: created, error: null };
+    }
+    const payload = { nombre, precio, categoria: categoria || null, descripcion: descripcion || null, imagen_url: imagen_url || null, atributos };
+    if (!schemaWarnings.missingDestacado) payload.destacado = destacado;
+    const selectCols = schemaWarnings.missingDestacado ? 'id, nombre, precio, descripcion, categoria, imagen_url, atributos' : 'id, nombre, precio, descripcion, categoria, imagen_url, destacado, atributos';
+    const { data, error } = await supabase.from('productos').insert(payload).select(selectCols).single();
+    if (error) return { error: error.message || 'No se pudo crear el producto.' };
+    const normalized = normalizeProductRow(data);
+    setProducts((current) => sortByNombre([...current, normalized]));
+    return { data: normalized, error: null };
+  }, [persistDemoProducts, schemaWarnings.missingDestacado]);
 
-      if (schemaWarnings.missingCategoriasTable) {
-        return {
-          error: 'Ejecuta supabase/schema.sql para administrar categorías en Supabase.',
-        };
-      }
+  const updateProduct = useCallback(async (id, input) => {
+    const nombre = String(input.nombre ?? '').trim();
+    const precio = Number(input.precio);
+    const categoria = String(input.categoria ?? '').trim();
+    const descripcion = String(input.descripcion ?? '').trim();
+    const imagen_url = String(input.imagen_url ?? '').trim();
+    const destacado = Boolean(input.destacado);
+    const atributos = input.atributos && typeof input.atributos === 'object' ? input.atributos : {};
+    if (!nombre) return { error: 'El nombre del producto es obligatorio.' };
+    if (!Number.isFinite(precio) || precio < 0) return { error: 'Ingresa un precio válido mayor o igual a 0.' };
+    if (!isSupabaseConfigured || !supabase) {
+      const updated = normalizeProductRow({ id, nombre, precio, categoria, descripcion, imagen_url, destacado, atributos });
+      persistDemoProducts((current) => current.map((item) => String(item.id) === String(id) ? updated : item));
+      return { data: updated, error: null };
+    }
+    const payload = { nombre, precio, categoria: categoria || null, descripcion: descripcion || null, imagen_url: imagen_url || null, atributos };
+    if (!schemaWarnings.missingDestacado) payload.destacado = destacado;
+    const selectCols = schemaWarnings.missingDestacado ? 'id, nombre, precio, descripcion, categoria, imagen_url, atributos' : 'id, nombre, precio, descripcion, categoria, imagen_url, destacado, atributos';
+    const { data, error } = await supabase.from('productos').update(payload).eq('id', id).select(selectCols);
+    if (error) return { error: error.message || 'No se pudo actualizar el producto.' };
+    if (!data?.length) return { error: 'No se pudo actualizar el producto. Verifica tu sesión y las políticas RLS de escritura en Supabase.' };
+    const normalized = normalizeProductRow(data[0]);
+    setProducts((current) => sortByNombre(current.map((item) => String(item.id) === String(id) ? normalized : item)));
+    return { data: normalized, error: null };
+  }, [persistDemoProducts, schemaWarnings.missingDestacado]);
 
-      const { data, error } = await supabase
-        .from('categorias')
-        .update({ nombre: newName })
-        .eq('id', category.id)
-        .select('id, nombre');
-
-      if (error) {
-        return { error: error.message || 'No se pudo renombrar la categoría.' };
-      }
-
-      if (!data || data.length === 0) {
-        return {
-          error: 'No se pudo renombrar la categoría. Verifica tus políticas RLS.',
-        };
-      }
-
-      const { error: prodError } = await supabase
-        .from('productos')
-        .update({ categoria: newName })
-        .eq('categoria', oldName);
-
-      setCategories((current) =>
-        sortByNombre(
-          current.map((cat) =>
-            String(cat.id) === String(category.id) ? { ...cat, nombre: newName } : cat
-          )
-        )
-      );
-
-      if (prodError) {
-        return {
-          error:
-            'La categoría se renombró, pero no se pudieron actualizar algunos productos asociados.',
-        };
-      }
-
-      setProducts((current) =>
-        current.map((item) =>
-          item.categoria === oldName ? { ...item, categoria: newName } : item
-        )
-      );
+  const toggleFeatured = useCallback(async (product) => {
+    if (isSupabaseConfigured && schemaWarnings.missingDestacado) return { error: 'Ejecuta supabase/schema.sql para agregar la columna "destacado" a tu tabla productos.' };
+    const nextValue = !product.destacado;
+    if (!isSupabaseConfigured || !supabase) {
+      persistDemoProducts((current) => current.map((item) => String(item.id) === String(product.id) ? { ...item, destacado: nextValue } : item));
       return { error: null };
-    },
-    [
-      categories,
-      persistDemoCategories,
-      persistDemoProducts,
-      schemaWarnings.missingCategoriasTable,
-    ]
-  );
+    }
+    const { data, error } = await supabase.from('productos').update({ destacado: nextValue }).eq('id', product.id).select('id, destacado');
+    if (error) return { error: error.message || 'No se pudo actualizar el estado destacado.' };
+    if (!data?.length) return { error: 'No se pudo cambiar el estado destacado. Verifica tus políticas RLS.' };
+    setProducts((current) => current.map((item) => String(item.id) === String(product.id) ? { ...item, destacado: nextValue } : item));
+    return { error: null };
+  }, [persistDemoProducts, schemaWarnings.missingDestacado]);
 
-  const deleteCategory = useCallback(
-    async (category) => {
-      if (!isSupabaseConfigured || !supabase) {
-        persistDemoCategories((current) =>
-          current.filter((cat) => String(cat.id) !== String(category.id))
-        );
-        persistDemoProducts((current) =>
-          current.map((item) =>
-            item.categoria === category.nombre ? { ...item, categoria: '' } : item
-          )
-        );
-        return { error: null };
-      }
-
-      if (schemaWarnings.missingCategoriasTable) {
-        return {
-          error: 'Ejecuta supabase/schema.sql para administrar categorías en Supabase.',
-        };
-      }
-
-      const { data, error } = await supabase
-        .from('categorias')
-        .delete()
-        .eq('id', category.id)
-        .select('id');
-
-      if (error) {
-        return { error: error.message || 'No se pudo eliminar la categoría.' };
-      }
-
-      if (!data || data.length === 0) {
-        return {
-          error: 'No se pudo eliminar la categoría. Verifica tus políticas RLS.',
-        };
-      }
-
-      const { error: prodError } = await supabase
-        .from('productos')
-        .update({ categoria: null })
-        .eq('categoria', category.nombre);
-
-      setCategories((current) =>
-        current.filter((cat) => String(cat.id) !== String(category.id))
-      );
-
-      if (prodError) {
-        return {
-          error:
-            'La categoría se eliminó, pero no se pudieron desvincular algunos productos asociados.',
-        };
-      }
-
-      setProducts((current) =>
-        current.map((item) =>
-          item.categoria === category.nombre ? { ...item, categoria: '' } : item
-        )
-      );
+  const deleteProduct = useCallback(async (id) => {
+    if (!isSupabaseConfigured || !supabase) {
+      persistDemoProducts((current) => current.filter((item) => String(item.id) !== String(id)));
       return { error: null };
-    },
-    [persistDemoCategories, persistDemoProducts, schemaWarnings.missingCategoriasTable]
-  );
+    }
+    const { data, error } = await supabase.from('productos').delete().eq('id', id).select('id');
+    if (error) return { error: error.message || 'No se pudo eliminar el producto.' };
+    if (!data?.length) return { error: 'No se pudo eliminar el producto. Verifica tus políticas RLS en Supabase.' };
+    setProducts((current) => current.filter((item) => String(item.id) !== String(id)));
+    return { error: null };
+  }, [persistDemoProducts]);
+
+  const createCategory = useCallback(async (rawName, rawImageUrl = '') => {
+    const nombre = String(rawName ?? '').trim();
+    const imagen_url = String(rawImageUrl ?? '').trim();
+    const slug = slugifyCategory(nombre);
+    if (!nombre) return { error: 'Escribe el nombre de la categoría.' };
+    if (categories.some((cat) => normalizeText(cat.nombre) === normalizeText(nombre))) return { error: `La categoría "${nombre}" ya existe.` };
+    if (!isSupabaseConfigured || !supabase) {
+      const created = { id: generateLocalId('cat'), nombre, slug, imagen_url, orden: categories.length };
+      persistDemoCategories((current) => [...current, created]);
+      return { data: created, error: null };
+    }
+    if (schemaWarnings.missingCategoriasTable) return { error: 'Primero ejecuta supabase/schema.sql para crear la tabla "categorias" en Supabase.' };
+    const { data, error } = await supabase.from('categorias').insert({ nombre, slug, imagen_url: imagen_url || null, orden: categories.length }).select('id, nombre, slug, imagen_url, orden').single();
+    if (error) return { error: error.message || 'No se pudo crear la categoría.' };
+    setCategories((current) => sortByNombre([...current, data]));
+    return { data, error: null };
+  }, [categories, persistDemoCategories, schemaWarnings.missingCategoriasTable]);
+
+  const renameCategory = useCallback(async (category, rawNewName) => {
+    const newName = String(rawNewName ?? '').trim();
+    const oldName = category.nombre;
+    if (!newName) return { error: 'El nombre no puede estar vacío.' };
+    if (newName === oldName) return { error: null };
+    if (categories.some((cat) => String(cat.id) !== String(category.id) && normalizeText(cat.nombre) === normalizeText(newName))) return { error: `Ya existe una categoría llamada "${newName}".` };
+    if (!isSupabaseConfigured || !supabase) {
+      persistDemoCategories((current) => current.map((cat) => String(cat.id) === String(category.id) ? { ...cat, nombre: newName, slug: slugifyCategory(newName) } : cat));
+      persistDemoProducts((current) => current.map((item) => item.categoria === oldName ? { ...item, categoria: newName } : item));
+      return { error: null };
+    }
+    if (schemaWarnings.missingCategoriasTable) return { error: 'Ejecuta supabase/schema.sql para administrar categorías en Supabase.' };
+    const { data, error } = await supabase.from('categorias').update({ nombre: newName, slug: slugifyCategory(newName) }).eq('id', category.id).select('id, nombre, slug, imagen_url, orden');
+    if (error) return { error: error.message || 'No se pudo renombrar la categoría.' };
+    if (!data?.length) return { error: 'No se pudo renombrar la categoría. Verifica tus políticas RLS.' };
+    const { error: prodError } = await supabase.from('productos').update({ categoria: newName }).eq('categoria', oldName);
+    setCategories((current) => current.map((cat) => String(cat.id) === String(category.id) ? { ...cat, ...data[0] } : cat));
+    if (prodError) return { error: 'La categoría se renombró, pero no se pudieron actualizar algunos productos asociados.' };
+    setProducts((current) => current.map((item) => item.categoria === oldName ? { ...item, categoria: newName } : item));
+    return { error: null };
+  }, [categories, persistDemoCategories, persistDemoProducts, schemaWarnings.missingCategoriasTable]);
+
+  const deleteCategory = useCallback(async (category) => {
+    if (!isSupabaseConfigured || !supabase) {
+      persistDemoCategories((current) => current.filter((cat) => String(cat.id) !== String(category.id)));
+      persistDemoProducts((current) => current.map((item) => item.categoria === category.nombre ? { ...item, categoria: '' } : item));
+      return { error: null };
+    }
+    if (schemaWarnings.missingCategoriasTable) return { error: 'Ejecuta supabase/schema.sql para administrar categorías en Supabase.' };
+    const { data, error } = await supabase.from('categorias').delete().eq('id', category.id).select('id');
+    if (error) return { error: error.message || 'No se pudo eliminar la categoría.' };
+    if (!data?.length) return { error: 'No se pudo eliminar la categoría. Verifica tus políticas RLS.' };
+    await supabase.from('productos').update({ categoria: null }).eq('categoria', category.nombre);
+    setCategories((current) => current.filter((cat) => String(cat.id) !== String(category.id)));
+    setProducts((current) => current.map((item) => item.categoria === category.nombre ? { ...item, categoria: '' } : item));
+    return { error: null };
+  }, [persistDemoCategories, persistDemoProducts, schemaWarnings.missingCategoriasTable]);
 
   const uploadProductImage = useCallback(async (file) => {
-    if (!file) return { error: 'No se seleccionó ningún archivo.' };
-    if (!file.type || !/^image\/(png|jpeg|webp|gif)$/.test(file.type)) {
-      return { error: 'Solo se permiten imágenes PNG, JPG, WEBP o GIF.' };
-    }
-
+    if (!(file instanceof File)) return { error: 'Selecciona un archivo de imagen válido.' };
+    if (!file.type.startsWith('image/')) return { error: 'El archivo debe ser una imagen.' };
+    if (file.size > MAX_IMAGE_BYTES) return { error: 'La imagen supera el límite de 10 MB.' };
     if (!CLOUDINARY_CLOUD_NAME || !CLOUDINARY_UPLOAD_PRESET) {
-      if (isSupabaseConfigured) {
-        return {
-          error: 'Configura VITE_CLOUDINARY_CLOUD_NAME y VITE_CLOUDINARY_UPLOAD_PRESET para subir imágenes a Cloudinary.',
-        };
+      if (!isSupabaseConfigured && file.size <= MAX_DEMO_IMAGE_BYTES) {
+        try { return { url: await fileToDataUrl(file), error: null }; } catch { return { error: 'No se pudo leer el archivo de imagen.' }; }
       }
-      if (file.size > MAX_DEMO_IMAGE_BYTES) {
-        return { error: 'En modo demostración la imagen debe pesar menos de 450 KB (o pega una URL). Configura Cloudinary para subir archivos mayores.' };
-      }
-      try {
-        return { url: await fileToDataUrl(file), error: null };
-      } catch (err) {
-        return { error: err.message };
-      }
+      return { error: 'Configura VITE_CLOUDINARY_CLOUD_NAME y VITE_CLOUDINARY_UPLOAD_PRESET para subir imágenes.' };
     }
-
-    if (file.size > MAX_IMAGE_BYTES) {
-      return { error: 'La imagen no debe superar los 10 MB.' };
-    }
-
+    const endpoint = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`;
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
     try {
-      const body = new FormData();
-      body.append('file', file);
-      body.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
-      const response = await fetch(
-        `https://api.cloudinary.com/v1_1/${encodeURIComponent(CLOUDINARY_CLOUD_NAME)}/image/upload`,
-        { method: 'POST', body }
-      );
-      const result = await response.json();
-      if (!response.ok) {
-        return { error: result?.error?.message || 'Cloudinary no pudo subir la imagen. Revisa el upload preset.' };
-      }
+      const response = await fetch(endpoint, { method: 'POST', body: formData });
+      const result = await response.json().catch(() => null);
+      if (!response.ok) return { error: result?.error?.message || 'Cloudinary no pudo subir la imagen. Revisa el upload preset.' };
       if (!result.secure_url) return { error: 'Cloudinary no devolvió una URL segura para la imagen.' };
       return { url: result.secure_url, error: null };
     } catch {
@@ -667,11 +347,7 @@ export function CatalogProvider({ children }) {
     setCategories(seededCategories);
   }, []);
 
-  const featuredProducts = useMemo(
-    () => products.filter((product) => product.destacado),
-    [products]
-  );
-
+  const featuredProducts = useMemo(() => products.filter((product) => product.destacado), [products]);
   const categoryNames = useMemo(() => {
     const map = new Map();
     for (const cat of categories) {
@@ -680,64 +356,23 @@ export function CatalogProvider({ children }) {
     }
     for (const product of products) {
       const trimmed = String(product.categoria ?? '').trim();
-      if (trimmed && !map.has(normalizeText(trimmed))) {
-        map.set(normalizeText(trimmed), trimmed);
-      }
+      if (trimmed && !map.has(normalizeText(trimmed))) map.set(normalizeText(trimmed), trimmed);
     }
-    return Array.from(map.values()).sort((a, b) =>
-      a.localeCompare(b, 'es', { sensitivity: 'base' })
-    );
+    return Array.from(map.values()).sort((a, b) => a.localeCompare(b, 'es', { sensitivity: 'base' }));
   }, [categories, products]);
 
-  const value = useMemo(
-    () => ({
-      products,
-      featuredProducts,
-      categories,
-      categoryNames,
-      isLoading,
-      errorMessage,
-      schemaWarnings,
-      isDemoMode: !isSupabaseConfigured,
-      reload,
-      createProduct,
-      updateProduct,
-      toggleFeatured,
-      deleteProduct,
-      createCategory,
-      renameCategory,
-      deleteCategory,
-      uploadProductImage,
-      resetDemoData,
-    }),
-    [
-      products,
-      featuredProducts,
-      categories,
-      categoryNames,
-      isLoading,
-      errorMessage,
-      schemaWarnings,
-      reload,
-      createProduct,
-      updateProduct,
-      toggleFeatured,
-      deleteProduct,
-      createCategory,
-      renameCategory,
-      deleteCategory,
-      uploadProductImage,
-      resetDemoData,
-    ]
-  );
+  const value = useMemo(() => ({
+    products, featuredProducts, categories, categoryNames, isLoading, errorMessage, schemaWarnings,
+    isDemoMode: !isSupabaseConfigured, reload, loadAllProducts, loadProductsByCategory, searchProducts,
+    createProduct, updateProduct, toggleFeatured, deleteProduct, createCategory, renameCategory,
+    deleteCategory, uploadProductImage, resetDemoData,
+  }), [products, featuredProducts, categories, categoryNames, isLoading, errorMessage, schemaWarnings, reload, loadAllProducts, loadProductsByCategory, searchProducts, createProduct, updateProduct, toggleFeatured, deleteProduct, createCategory, renameCategory, deleteCategory, uploadProductImage, resetDemoData]);
 
   return <CatalogContext.Provider value={value}>{children}</CatalogContext.Provider>;
 }
 
 export function useCatalog() {
   const context = useContext(CatalogContext);
-  if (!context) {
-    throw new Error('useCatalog debe usarse dentro de un CatalogProvider.');
-  }
+  if (!context) throw new Error('useCatalog debe usarse dentro de un CatalogProvider.');
   return context;
 }
