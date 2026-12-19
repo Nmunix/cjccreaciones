@@ -294,19 +294,20 @@ export function CatalogProvider({ children }) {
     return { data, error: null };
   }, [categories, persistDemoCategories, schemaWarnings.missingCategoriasTable]);
 
-  const renameCategory = useCallback(async (category, rawNewName) => {
+  const renameCategory = useCallback(async (category, rawNewName, rawImageUrl = category.imagen_url || '') => {
     const newName = String(rawNewName ?? '').trim();
+    const imagen_url = String(rawImageUrl ?? '').trim();
     const oldName = category.nombre;
     if (!newName) return { error: 'El nombre no puede estar vacío.' };
-    if (newName === oldName) return { error: null };
+    if (newName === oldName && imagen_url === (category.imagen_url || '')) return { error: null };
     if (categories.some((cat) => String(cat.id) !== String(category.id) && normalizeText(cat.nombre) === normalizeText(newName))) return { error: `Ya existe una categoría llamada "${newName}".` };
     if (!isSupabaseConfigured || !supabase) {
-      persistDemoCategories((current) => current.map((cat) => String(cat.id) === String(category.id) ? { ...cat, nombre: newName, slug: slugifyCategory(newName) } : cat));
+      persistDemoCategories((current) => current.map((cat) => String(cat.id) === String(category.id) ? { ...cat, nombre: newName, slug: slugifyCategory(newName), imagen_url } : cat));
       persistDemoProducts((current) => current.map((item) => item.categoria === oldName ? { ...item, categoria: newName } : item));
       return { error: null };
     }
     if (schemaWarnings.missingCategoriasTable) return { error: 'Ejecuta supabase/schema.sql para administrar categorías en Supabase.' };
-    const { data, error } = await supabase.from('categorias').update({ nombre: newName, slug: slugifyCategory(newName) }).eq('id', category.id).select('id, nombre, slug, imagen_url, orden');
+    const { data, error } = await supabase.from('categorias').update({ nombre: newName, slug: slugifyCategory(newName), imagen_url: imagen_url || null }).eq('id', category.id).select('id, nombre, slug, imagen_url, orden');
     if (error) return { error: error.message || 'No se pudo renombrar la categoría.' };
     if (!data?.length) return { error: 'No se pudo renombrar la categoría. Verifica tus políticas RLS.' };
     const { error: prodError } = await supabase.from('productos').update({ categoria: newName }).eq('categoria', oldName);

@@ -17,6 +17,7 @@ export default function CategoriesManager({
 
   const [editingId, setEditingId] = useState(null);
   const [editingName, setEditingName] = useState('');
+  const [editingImageUrl, setEditingImageUrl] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [busyId, setBusyId] = useState(null);
 
@@ -44,7 +45,7 @@ export default function CategoriesManager({
 
   async function handleRename(category) {
     setBusyId(category.id);
-    const result = await onRename(category, editingName);
+    const result = await onRename(category, editingName, editingImageUrl);
     setBusyId(null);
 
     if (result.error) {
@@ -142,6 +143,7 @@ export default function CategoriesManager({
                       }}
                       className="w-full max-w-xs rounded-lg border border-brand-lavender bg-white px-3 py-1.5 text-sm text-[#111827] focus:outline-none"
                     />
+                    <input type="url" aria-label="URL de portada de categoría" value={editingImageUrl} disabled={isBusy} onChange={(event) => setEditingImageUrl(event.target.value)} placeholder="URL de portada" className="w-full max-w-xs rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm text-[#111827]" />
                     <button
                       type="button"
                       disabled={isBusy || !editingName.trim()}
@@ -204,6 +206,7 @@ export default function CategoriesManager({
                             setConfirmDeleteId(null);
                             setEditingId(category.id);
                             setEditingName(category.nombre);
+                            setEditingImageUrl(category.imagen_url || '');
                           }}
                           aria-label={`Renombrar ${category.nombre}`}
                           className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 text-gray-600 transition-colors hover:border-brand-lavender hover:text-[#111827]"

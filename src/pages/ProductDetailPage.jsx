@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, MessageCircle, Minus, Plus, ShoppingBag } from 'lucide-react';
-import { Link, Navigate, useParams } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import ProductCard from '../components/ProductCard.jsx';
 import ProductImage from '../components/ProductImage.jsx';
 import { STORE_CONFIG } from '../config/store.js';
@@ -164,6 +164,9 @@ function ProductDetailContent({ product, onAddToCart }) {
 
 export default function ProductDetailPage({ onAddToCart, onQuickAdd }) {
   const { slug } = useParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const promotionTitle = location.state?.promotionTitle;
   const { products, isLoading, errorMessage, loadAllProducts, isDemoMode } = useCatalog();
   const didLoadAllRef = useRef(false);
   const [isLoadingAllProducts, setIsLoadingAllProducts] = useState(false);
@@ -199,13 +202,14 @@ export default function ProductDetailPage({ onAddToCart, onQuickAdd }) {
   return (
     <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
       <nav aria-label="Navegación" className="mb-6 sm:mb-8">
-        <Link
-          to="/"
+        <button
+          type="button"
+          onClick={() => promotionTitle && window.history.length > 1 ? navigate(-1) : navigate('/')}
           className="inline-flex items-center gap-2 rounded-md text-sm font-medium text-gray-500 transition-colors hover:text-[#111827] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-lavender focus-visible:ring-offset-2"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          Volver al catálogo
-        </Link>
+          {promotionTitle ? `Volver a Promoción de ${promotionTitle}` : 'Volver al catálogo'}
+        </button>
       </nav>
 
       {isLoading || isLoadingAllProducts ? (

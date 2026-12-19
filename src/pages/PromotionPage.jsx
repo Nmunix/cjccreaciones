@@ -5,10 +5,10 @@ import { useCatalog } from '../context/CatalogContext.jsx';
 import { usePromotions } from '../context/PromotionsContext.jsx';
 
 export default function PromotionPage({ onQuickAdd }) {
-  const { id } = useParams();
+  const { slug } = useParams();
   const { promotions, isLoading: promotionsLoading } = usePromotions();
   const { getProductById, loadOfferProducts, loadProductsByCategory, categories } = useCatalog();
-  const promotion = promotions.find((item) => String(item.id) === id);
+  const promotion = promotions.find((item) => String(item.titulo).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') === slug);
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -40,6 +40,6 @@ export default function PromotionPage({ onQuickAdd }) {
   return <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
     <Link to="/" className="text-sm font-medium text-gray-500 hover:text-[#111827]">← Volver al inicio</Link>
     <h1 className="mt-5 break-words text-2xl font-semibold tracking-tight sm:text-3xl">{promotion?.titulo || (promotionsLoading ? 'Cargando promoción…' : 'Promoción no encontrada')}</h1>
-    {loading ? <div className="mt-7 grid grid-cols-2 gap-4 md:grid-cols-4">{Array.from({ length: 8 }, (_, i) => <div key={i} className="aspect-square animate-pulse rounded-xl bg-gray-100" />)}</div> : products.length ? <div className="mt-7 grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 md:gap-x-6 lg:grid-cols-4">{products.map((product) => <ProductCard key={product.id} product={product} onQuickAdd={onQuickAdd} />)}</div> : !promotionsLoading && <p className="mt-8 rounded-xl border border-gray-100 bg-[#F9FAFB] px-5 py-12 text-center text-sm text-gray-500">Esta promoción no tiene productos disponibles.</p>}
+    {loading ? <div className="mt-7 grid grid-cols-2 gap-4 md:grid-cols-4">{Array.from({ length: 8 }, (_, i) => <div key={i} className="aspect-square animate-pulse rounded-xl bg-gray-100" />)}</div> : products.length ? <div className="mt-7 grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 md:gap-x-6 lg:grid-cols-4">{products.map((product) => <ProductCard key={product.id} product={product} onQuickAdd={onQuickAdd} linkState={{ promotionTitle: promotion?.titulo, promotionSlug: slug }} />)}</div> : !promotionsLoading && <p className="mt-8 rounded-xl border border-gray-100 bg-[#F9FAFB] px-5 py-12 text-center text-sm text-gray-500">Esta promoción no tiene productos disponibles.</p>}
   </main>;
 }

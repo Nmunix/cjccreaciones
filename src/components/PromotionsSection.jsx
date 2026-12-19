@@ -8,7 +8,10 @@ export default function PromotionsSection() {
   const navigate = useNavigate();
   const activePromotions = promotions.filter((promotion) => promotion.activa);
 
-  function openPromotion(promotion) { navigate(`/promocion/${promotion.id}`); }
+  function openPromotion(promotion) {
+    const slug = String(promotion.titulo).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    navigate(`/promocion/${slug}`);
+  }
 
   return (
     <section aria-labelledby="promotions-heading" className="mt-12 sm:mt-16">
