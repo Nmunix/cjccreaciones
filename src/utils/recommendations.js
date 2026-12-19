@@ -63,7 +63,7 @@ export function getProductRecommendations(product, products, limit = 4) {
   if (!product || !Array.isArray(products) || limit <= 0) return [];
 
   return products
-    .filter((candidate) => String(candidate.id) !== String(product.id))
+    .filter((candidate) => String(candidate.id) !== String(product.id) && candidate.activo !== false)
     .map((candidate) => ({
       candidate,
       score: getSimilarityScore(product, candidate),

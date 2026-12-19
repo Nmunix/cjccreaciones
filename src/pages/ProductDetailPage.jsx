@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, MessageCircle, Minus, Plus, ShoppingBag } from 'lucide-react';
+import { ArrowLeft, MessageCircle, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import ProductCard from '../components/ProductCard.jsx';
 import ProductImage from '../components/ProductImage.jsx';
@@ -36,7 +36,7 @@ function ProductDetailSkeleton() {
   );
 }
 
-function ProductDetailContent({ product, onAddToCart }) {
+function ProductDetailContent({ product, onAddToCart, cartItems, onUpdateQuantity, onRemoveItem }) {
   const [quantity, setQuantity] = useState(1);
   const attributes = product.atributos && typeof product.atributos === 'object' ? product.atributos : {};
   const [options, setOptions] = useState(() => Object.fromEntries(Object.entries(attributes).map(([key, value]) => [key, String(Array.isArray(value) ? value[0] ?? '' : value ?? '')])));
@@ -45,6 +45,7 @@ function ProductDetailContent({ product, onAddToCart }) {
     document.title = `${product.nombre} — ${STORE_CONFIG.name}`;
   }, [product.nombre]);
 
+  const cartItem = cartItems.find((item) => String(item.id) === String(product.id) && JSON.stringify(item.opciones || {}) === JSON.stringify(options));
   const subtotal = getEffectivePrice(product) * quantity;
   const whatsappUrl = buildSingleProductWhatsAppUrl(product, quantity, options);
   const offerPrice = getValidOffer(product);
@@ -148,14 +149,18 @@ function ProductDetailContent({ product, onAddToCart }) {
               </a>
             )}
 
-            <button
-              type="button"
-              onClick={() => onAddToCart(product, quantity, options)}
-              className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-[#111827] px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-[#1F2937] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111827] focus-visible:ring-offset-2"
-            >
-              <ShoppingBag className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              <span>Añadir al carrito</span>
-            </button>
+            {cartItem ? (
+              <div className="animate-scale-in inline-flex flex-1 items-center justify-between overflow-hidden rounded-lg border border-gray-200 bg-white text-sm font-medium text-[#111827]">
+                <button type="button" onClick={() => cartItem.cantidad <= 1 ? onRemoveItem(cartItem.cartKey) : onUpdateQuantity(cartItem.cartKey, -1)} aria-label={cartItem.cantidad <= 1 ? 'Eliminar del carrito' : 'Restar una unidad'} className="inline-flex h-12 w-12 shrink-0 items-center justify-center hover:bg-gray-50">{cartItem.cantidad <= 1 ? <Trash2 className="h-4 w-4 text-gray-500"/> : <Minus className="h-4 w-4"/>}</button>
+                <span className="px-2 text-center">{cartItem.cantidad} en el carrito</span>
+                <button type="button" onClick={() => onUpdateQuantity(cartItem.cartKey, 1)} aria-label="Agregar otra unidad" className="inline-flex h-12 w-12 shrink-0 items-center justify-center bg-[#111827] text-white hover:bg-[#1F2937]"><Plus className="h-4 w-4"/></button>
+              </div>
+            ) : (
+              <button type="button" onClick={() => onAddToCart(product, quantity, options)} className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-[#111827] px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-[#1F2937] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111827] focus-visible:ring-offset-2">
+                <ShoppingBag className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                <span>Añadir al carrito</span>
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -163,7 +168,7 @@ function ProductDetailContent({ product, onAddToCart }) {
   );
 }
 
-export default function ProductDetailPage({ onAddToCart, onQuickAdd }) {
+export default function ProductDetailPage({ onAddToCart, onQuickAdd, cartItems = [], onUpdateQuantity, onRemoveItem }) {
   const { slug } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -238,6 +243,9 @@ export default function ProductDetailPage({ onAddToCart, onQuickAdd }) {
             key={product.id}
             product={product}
             onAddToCart={onAddToCart}
+            cartItems={cartItems}
+            onUpdateQuantity={onUpdateQuantity}
+            onRemoveItem={onRemoveItem}
           />
 
           {relatedProducts.length > 0 && (
@@ -257,6 +265,9 @@ export default function ProductDetailPage({ onAddToCart, onQuickAdd }) {
                     key={item.id}
                     product={item}
                     onQuickAdd={onQuickAdd}
+                    cartItems={cartItems}
+                    onUpdateQuantity={onUpdateQuantity}
+                    onRemoveItem={onRemoveItem}
                   />
                 ))}
               </div>

@@ -86,13 +86,13 @@ export default function App() {
           />
           <Route
             path="/buscar"
-            element={<Suspense fallback={<main className="mx-auto w-full max-w-7xl flex-1 px-4 py-16 text-sm text-gray-500">Buscando productos...</main>}><SearchResultsPage onQuickAdd={(product) => addItem(product, 1)} /></Suspense>}
+            element={<Suspense fallback={<main className="mx-auto w-full max-w-7xl flex-1 px-4 py-16 text-sm text-gray-500">Buscando productos...</main>}><SearchResultsPage onQuickAdd={(product) => addItem(product, 1)} cartItems={items} onUpdateQuantity={updateQuantity} onRemoveItem={removeItem} /></Suspense>}
           />
           <Route
             path="/ofertas"
             element={<Suspense fallback={<main className="mx-auto w-full max-w-7xl flex-1 px-4 py-16 text-sm text-gray-500">Cargando ofertas...</main>}><CategoryPage section="ofertas" onQuickAdd={(product) => addItem(product, 1)} cartItems={items} onUpdateQuantity={updateQuantity} onRemoveItem={removeItem} /></Suspense>}
           />
-          <Route path="/promocion/:slug" element={<Suspense fallback={<main className="flex-1 px-4 py-16 text-center text-sm text-gray-500">Cargando promoción...</main>}><PromotionPage onQuickAdd={(product) => addItem(product, 1)} /></Suspense>} />
+          <Route path="/promocion/:slug" element={<Suspense fallback={<main className="flex-1 px-4 py-16 text-center text-sm text-gray-500">Cargando promoción...</main>}><PromotionPage onQuickAdd={(product) => addItem(product, 1)} cartItems={items} onUpdateQuantity={updateQuantity} onRemoveItem={removeItem} /></Suspense>} />
           <Route
             path="/categoria/:slug"
             element={<Suspense fallback={<main className="mx-auto w-full max-w-7xl flex-1 px-4 py-16 text-sm text-gray-500">Cargando categoría...</main>}><CategoryPage onQuickAdd={(product) => addItem(product, 1)} cartItems={items} onUpdateQuantity={updateQuantity} onRemoveItem={removeItem} /></Suspense>}
@@ -110,6 +110,9 @@ export default function App() {
                 <ProductDetailPage
                   onAddToCart={handleAddAndOpenCart}
                   onQuickAdd={(product) => addItem(product, 1)}
+                  cartItems={items}
+                  onUpdateQuantity={updateQuantity}
+                  onRemoveItem={removeItem}
                 />
               </Suspense>
             }
