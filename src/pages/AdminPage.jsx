@@ -4,6 +4,7 @@ import {
   BriefcaseBusiness,
   Check,
   Info,
+  Flame,
   LogOut,
   Package,
   Pencil,
@@ -19,13 +20,14 @@ import { Link } from 'react-router';
 import AdminLogin from '../components/admin/AdminLogin.jsx';
 const CategoriesManager = lazy(() => import('../components/admin/CategoriesManager.jsx'));
 const ProductFormModal = lazy(() => import('../components/admin/ProductFormModal.jsx'));
+const PromotionsManager = lazy(() => import('../components/admin/PromotionsManager.jsx'));
 import ServicesManager from '../components/admin/ServicesManager.jsx';
 import ProductImage from '../components/ProductImage.jsx';
 import { STORE_CONFIG } from '../config/store.js';
 import { useCatalog } from '../context/CatalogContext.jsx';
 import { useServices } from '../context/ServicesContext.jsx';
 import { supabase } from '../lib/supabase.js';
-import { formatPrice, normalizeText } from '../utils/format.js';
+import { formatPrice, getEffectivePrice, getValidOffer, normalizeText } from '../utils/format.js';
 import { getProductPath } from '../utils/productUrl.js';
 
 export default function AdminPage() {
@@ -380,6 +382,17 @@ export default function AdminPage() {
           <BriefcaseBusiness className="h-4 w-4" aria-hidden="true" />
           Servicios
         </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'promociones'}
+          onClick={() => setActiveTab('promociones')}
+          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors ${activeTab === 'promociones' ? 'bg-[#111827] text-white' : 'text-gray-600 hover:bg-[#F9FAFB] hover:text-[#111827]'}`}
+        >
+          <Flame className="h-4 w-4" aria-hidden="true" />
+          Promociones
+        </button>
       </div>
 
       {activeTab === 'productos' ? (
@@ -463,8 +476,9 @@ export default function AdminPage() {
                           </Link>
                           <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
                             <span className="font-semibold text-[#111827] tabular-nums">
-                              {formatPrice(product.precio)}
+                              {formatPrice(getEffectivePrice(product))}
                             </span>
+                            {getValidOffer(product) && <span className="text-gray-400 line-through">{formatPrice(product.precio)}</span>}
                             <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] text-gray-600">
                               {product.categoria || 'Sin categoría'}
                             </span>
@@ -558,7 +572,7 @@ export default function AdminPage() {
           onFeedback={showFeedback}
         />
         </Suspense>
-      ) : (
+      ) : activeTab === 'servicios' ? (
         <ServicesManager
           services={services}
           isLoading={isServicesLoading}
@@ -573,6 +587,10 @@ export default function AdminPage() {
           onUploadImage={uploadProductImage}
           onFeedback={showFeedback}
         />
+      ) : (
+        <Suspense fallback={<p className="py-8 text-center text-sm text-gray-500">Cargando promociones...</p>}>
+          <PromotionsManager />
+        </Suspense>
       )}
 
       {editingProduct !== undefined && (

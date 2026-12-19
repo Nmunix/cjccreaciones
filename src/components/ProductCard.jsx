@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, MessageCircle, Plus } from 'lucide-react';
 import { Link } from 'react-router';
-import { buildSingleProductWhatsAppUrl, formatPrice } from '../utils/format.js';
+import { buildSingleProductWhatsAppUrl, formatPrice, getDiscountPercent, getEffectivePrice, getValidOffer } from '../utils/format.js';
 import ProductImage from './ProductImage.jsx';
 import { getProductPath } from '../utils/productUrl.js';
 
@@ -32,6 +32,8 @@ export default function ProductCard({ product, onQuickAdd, onProductSelect, isLc
 
   const productPath = getProductPath(product);
   const whatsappUrl = buildSingleProductWhatsAppUrl(product, 1);
+  const offerPrice = getValidOffer(product);
+  const discountPercent = getDiscountPercent(product);
 
   return (
     <article className="group flex h-full flex-col">
@@ -39,7 +41,7 @@ export default function ProductCard({ product, onQuickAdd, onProductSelect, isLc
         to={productPath}
         aria-label={`Ver detalles de ${product.nombre}`}
         onClick={onProductSelect ? (event) => { event.preventDefault(); onProductSelect(product); } : undefined}
-        className="block aspect-square w-full overflow-hidden rounded-xl border border-gray-100 bg-[#F9FAFB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-lavender focus-visible:ring-offset-2"
+        className="relative block aspect-square w-full overflow-hidden rounded-xl border border-gray-100 bg-[#F9FAFB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-lavender focus-visible:ring-offset-2"
       >
         <ProductImage
           src={product.imagen_url}
@@ -49,6 +51,7 @@ export default function ProductCard({ product, onQuickAdd, onProductSelect, isLc
           fetchPriority={isLcpCandidate ? 'high' : 'auto'}
           className="transition-transform duration-500 ease-out group-hover:scale-[1.03]"
         />
+        {offerPrice && <span className="absolute z-10 m-2 inline-flex rounded-full bg-[#111827] px-2.5 py-1 text-[11px] font-semibold text-white">-{discountPercent}%</span>}
       </Link>
 
       <div className="mt-3 flex flex-1 flex-col">
@@ -61,14 +64,15 @@ export default function ProductCard({ product, onQuickAdd, onProductSelect, isLc
         <Link
           to={productPath}
           onClick={onProductSelect ? (event) => { event.preventDefault(); onProductSelect(product); } : undefined}
-          className="line-clamp-2 rounded-sm text-left text-sm leading-snug font-medium text-[#111827] decoration-brand-lavender/60 underline-offset-4 transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-lavender focus-visible:ring-offset-2"
+          className="line-clamp-2 break-words rounded-sm text-left text-sm leading-snug font-medium text-[#111827] decoration-brand-lavender/60 underline-offset-4 transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-lavender focus-visible:ring-offset-2"
         >
           {product.nombre}
         </Link>
 
-        <p className="mt-1.5 text-sm font-semibold text-[#111827] tabular-nums">
-          {formatPrice(product.precio)}
-        </p>
+        <div className="mt-1.5 flex flex-wrap items-baseline gap-2 tabular-nums">
+          <span className="text-sm font-semibold text-[#111827]">{formatPrice(getEffectivePrice(product))}</span>
+          {offerPrice && <span className="text-xs text-gray-400 line-through">{formatPrice(product.precio)}</span>}
+        </div>
 
         <div className="mt-auto flex items-center gap-1.5 pt-3 sm:gap-2">
           {whatsappUrl ? (

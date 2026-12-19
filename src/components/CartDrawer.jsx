@@ -131,9 +131,7 @@ export default function CartDrawer({
                       </div>
 
                       {item.opciones && Object.keys(item.opciones).length > 0 && <p className="mt-1 text-xs text-gray-500">{Object.entries(item.opciones).map(([key, value]) => `${key}: ${value}`).join(' · ')}</p>}
-                      <p className="mt-1 text-xs text-gray-500 tabular-nums">
-                        {formatPrice(item.precio)} c/u
-                      </p>
+                      <div className="mt-1 flex items-baseline gap-1.5 text-xs tabular-nums"><p className="text-gray-500">{formatPrice(item.precio)} c/u</p>{item.precio_original > item.precio && <span className="text-[10px] text-gray-400 line-through">{formatPrice(item.precio_original)}</span>}</div>
 
                       <div className="mt-auto flex items-center justify-between pt-3">
                         <div className="inline-flex items-center rounded-md border border-gray-200 bg-white">
