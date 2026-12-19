@@ -1,5 +1,5 @@
 import { Suspense, lazy, useMemo, useState } from 'react';
-import { AlertCircle, BriefcaseBusiness, Pencil, Plus, Search, Star, Trash2 } from 'lucide-react';
+import { AlertCircle, BriefcaseBusiness, Eye, EyeOff, Pencil, Plus, Search, Star, Trash2 } from 'lucide-react';
 import { formatPrice, normalizeText } from '../../utils/format.js';
 import ProductImage from '../ProductImage.jsx';
 const ServiceFormModal = lazy(() => import('./ServiceFormModal.jsx'));
@@ -15,6 +15,7 @@ export default function ServicesManager({
   onUpdate,
   onDelete,
   onToggleFeatured,
+  onToggleActive,
   onUploadImage,
   onFeedback,
 }) {
@@ -58,6 +59,15 @@ export default function ServicesManager({
     setBusyId(null);
     if (result.error) onFeedback('error', result.error);
     else onFeedback('success', service.destacado ? 'Servicio quitado del carrusel.' : 'Servicio añadido al carrusel.');
+  }
+
+
+  async function toggleActive(service) {
+    setBusyId(service.id);
+    const result = await onToggleActive(service);
+    setBusyId(null);
+    if (result.error) onFeedback('error', result.error);
+    else onFeedback('success', service.activo === false ? 'Servicio activado.' : 'Servicio desactivado.');
   }
 
   return (
@@ -140,7 +150,8 @@ export default function ServicesManager({
                           <Star className={`h-3.5 w-3.5 ${service.destacado ? 'fill-brand-lavender text-brand-lavender' : 'text-gray-400'}`} aria-hidden="true" />
                           {service.destacado ? 'En hero' : 'Hero'}
                         </button>
-                        <button type="button" disabled={isReadOnly} onClick={() => setEditingService(service)} aria-label={`Editar ${service.nombre}`}  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 text-gray-600 transition-colors hover:border-brand-lavender hover:text-[#111827] disabled:opacity-50"><Pencil className="h-3.5 w-3.5" aria-hidden="true" /></button>
+                        <button type="button" disabled={isReadOnly || busy} onClick={() => toggleActive(service)} aria-label={`${service.activo === false ? 'Activar' : 'Desactivar'} ${service.nombre}`} title={service.activo === false ? 'Activar servicio' : 'Desactivar servicio'} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 text-gray-600 disabled:opacity-50">{service.activo === false ? <Eye className="h-3.5 w-3.5"/> : <EyeOff className="h-3.5 w-3.5"/>}</button>
+                        <button type="button" disabled={isReadOnly} onClick={() => setEditingService(service)} aria-label={`Editar ${service.nombre}`} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 text-gray-600 transition-colors hover:border-brand-lavender hover:text-[#111827] disabled:opacity-50"><Pencil className="h-3.5 w-3.5" aria-hidden="true" /></button>
                         <button type="button" disabled={isReadOnly} onClick={() => setConfirmDeleteId(service.id)} aria-label={`Eliminar ${service.nombre}`} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 text-gray-500 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" aria-hidden="true" /></button>
                       </>
                     )}

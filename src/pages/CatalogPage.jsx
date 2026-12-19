@@ -17,7 +17,7 @@ export default function CatalogPage({ onAddToCart }) {
     const list = categories.map((category) => ({
       ...category,
       slug: category.nombre.toLowerCase() === 'servicios' ? 'servicios' : category.slug || '',
-      imagen_url: category.imagen_url || (category.nombre.toLowerCase() === 'servicios' ? services[0]?.imagen_url : products.find((product) => product.categoria === category.nombre)?.imagen_url) || '',
+      imagen_url: category.imagen_url || (category.nombre.toLowerCase() === 'servicios' ? services[0]?.imagen_url : products.find((product) => product.activo !== false && product.categoria === category.nombre)?.imagen_url) || '',
     }));
     if (!list.some((category) => category.nombre.toLowerCase() === 'servicios')) {
       list.push({ id: 'services', nombre: 'Servicios', slug: 'servicios', imagen_url: services[0]?.imagen_url || featuredServices[0]?.imagen_url || '' });

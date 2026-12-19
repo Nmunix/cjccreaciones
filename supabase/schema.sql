@@ -35,7 +35,8 @@ create table if not exists public.productos (
   imagen_url text,
   destacado boolean not null default false,
   atributos jsonb not null default '{}'::jsonb,
-  precio_oferta numeric(12, 2)
+  precio_oferta numeric(12, 2),
+  activo boolean not null default true
 );
 
 -- Si ya tenías la tabla "productos" creada, agrega la columna para el carrusel hero
@@ -45,6 +46,8 @@ alter table public.productos
   add column if not exists atributos jsonb not null default '{}'::jsonb;
 alter table public.productos
   add column if not exists precio_oferta numeric(12, 2);
+alter table public.productos
+  add column if not exists activo boolean not null default true;
 
 -- Sincroniza categorías existentes desde productos (si ya tenías datos)
 insert into public.categorias (nombre)
@@ -66,11 +69,14 @@ create table if not exists public.servicios (
   descripcion text,
   imagen_url text,
   destacado boolean not null default false,
+  activo boolean not null default true,
   created_at timestamptz not null default now()
 );
 
 alter table public.servicios
   add column if not exists destacado boolean not null default false;
+alter table public.servicios
+  add column if not exists activo boolean not null default true;
 
 -- 4. Promociones activas para banners en la tienda
 create table if not exists public.promociones (

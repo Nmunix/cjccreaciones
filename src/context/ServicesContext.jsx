@@ -3,7 +3,7 @@ import { DEMO_SERVICES } from '../data/services.js';
 import { isSupabaseConfigured, supabase } from '../lib/supabase.js';
 
 const DEMO_SERVICES_KEY = 'cjc_demo_services_v1';
-const SERVICES_COLUMNS = 'id, nombre, precio, descripcion, imagen_url';
+const SERVICES_COLUMNS = 'id, nombre, precio, descripcion, imagen_url, activo';
 const SERVICES_COLUMNS_WITH_FEATURED = `${SERVICES_COLUMNS}, destacado`;
 const ServicesContext = createContext(null);
 
@@ -24,6 +24,7 @@ function normalizeService(service) {
     descripcion: String(service.descripcion ?? '').trim(),
     imagen_url: String(service.imagen_url ?? '').trim(),
     destacado: Boolean(service.destacado),
+    activo: service.activo !== false,
   };
 }
 
@@ -58,6 +59,7 @@ function validateService(input) {
       descripcion: String(input.descripcion ?? '').trim() || null,
       imagen_url: String(input.imagen_url ?? '').trim() || null,
       destacado: Boolean(input.destacado),
+      activo: input.activo !== false,
     },
   };
 }
@@ -210,6 +212,18 @@ export function ServicesProvider({ children }) {
     return { error: null };
   }, [missingFeaturedColumn]);
 
+  const toggleServiceActive = useCallback(async (service) => {
+    const activo = service.activo === false;
+    if (!isSupabaseConfigured || !supabase) {
+      setServices((current) => { const next = current.map((item) => String(item.id) === String(service.id) ? { ...item, activo } : item); persistDemoServices(next); return next; });
+      return { error: null };
+    }
+    const { data, error } = await supabase.from('servicios').update({ activo }).eq('id', service.id).select('id, activo');
+    if (error) return { error: error.message || 'No se pudo cambiar la disponibilidad. Ejecuta el schema actualizado.' };
+    setServices((current) => current.map((item) => String(item.id) === String(service.id) ? { ...item, activo } : item));
+    return { error: null };
+  }, []);
+
   const deleteService = useCallback(async (id) => {
     if (!isSupabaseConfigured || !supabase) {
       setServices((current) => {
@@ -239,7 +253,7 @@ export function ServicesProvider({ children }) {
     persistDemoServices(defaults);
   }, []);
 
-  const featuredServices = useMemo(() => services.filter((service) => service.destacado), [services]);
+  const featuredServices = useMemo(() => services.filter((service) => service.destacado && service.activo !== false), [services]);
   const value = useMemo(() => ({
     services,
     featuredServices,
@@ -252,8 +266,9 @@ export function ServicesProvider({ children }) {
     updateService,
     toggleServiceFeatured,
     deleteService,
+    toggleServiceActive,
     resetDemoServices,
-  }), [services, featuredServices, isLoading, error, missingFeaturedColumn, reloadServices, createService, updateService, toggleServiceFeatured, deleteService, resetDemoServices]);
+  }), [services, featuredServices, isLoading, error, missingFeaturedColumn, reloadServices, createService, updateService, toggleServiceFeatured, deleteService, toggleServiceActive, resetDemoServices]);
 
   return <ServicesContext.Provider value={value}>{children}</ServicesContext.Provider>;
 }

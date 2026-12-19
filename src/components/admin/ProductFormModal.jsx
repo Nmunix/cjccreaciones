@@ -91,6 +91,7 @@ export default function ProductFormModal({
       descripcion,
       atributos,
       destacado,
+      activo: initialProduct?.activo !== false,
     });
 
     setIsSaving(false);

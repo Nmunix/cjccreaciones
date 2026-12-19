@@ -4,7 +4,8 @@ import { useServices } from '../context/ServicesContext.jsx';
 import { formatPrice, buildWhatsAppContactUrl } from '../utils/format.js';
 
 export default function ServicesSection() {
-  const { services, isLoading } = useServices();
+  const { services: allServices, isLoading } = useServices();
+  const services = allServices.filter((service) => service.activo !== false);
   if (!isLoading && services.length === 0) return null;
 
   return (

@@ -3,6 +3,8 @@ import {
   AlertCircle,
   BriefcaseBusiness,
   Check,
+  Eye,
+  EyeOff,
   Info,
   Flame,
   LogOut,
@@ -43,6 +45,7 @@ export default function AdminPage() {
     createProduct,
     updateProduct,
     toggleFeatured,
+    toggleProductActive,
     deleteProduct,
     createCategory,
     renameCategory,
@@ -59,6 +62,7 @@ export default function AdminPage() {
     createService,
     updateService,
     toggleServiceFeatured,
+    toggleServiceActive,
     deleteService,
     reloadServices,
     resetDemoServices,
@@ -531,6 +535,7 @@ export default function AdminPage() {
                           </div>
                         ) : (
                           <>
+                            <button type="button" disabled={isBusy} onClick={async () => { setBusyProductId(product.id); const result = await toggleProductActive(product); setBusyProductId(null); if (result.error) showFeedback('error', result.error); else showFeedback('success', product.activo === false ? 'Producto activado.' : 'Producto desactivado.'); }} aria-label={`${product.activo === false ? 'Activar' : 'Desactivar'} ${product.nombre}`} title={product.activo === false ? 'Activar producto' : 'Desactivar producto'} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 text-gray-600 disabled:opacity-50">{product.activo === false ? <Eye className="h-3.5 w-3.5"/> : <EyeOff className="h-3.5 w-3.5"/>}</button>
                             <button
                               type="button"
                               onClick={() => {
@@ -583,6 +588,7 @@ export default function AdminPage() {
           onCreate={createService}
           onUpdate={updateService}
           onToggleFeatured={toggleServiceFeatured}
+          onToggleActive={toggleServiceActive}
           onDelete={deleteService}
           onUploadImage={uploadProductImage}
           onFeedback={showFeedback}

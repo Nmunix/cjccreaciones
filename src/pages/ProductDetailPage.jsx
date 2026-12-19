@@ -3,6 +3,7 @@ import { ArrowLeft, MessageCircle, Minus, Plus, ShoppingBag } from 'lucide-react
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import ProductCard from '../components/ProductCard.jsx';
 import ProductImage from '../components/ProductImage.jsx';
+import SelectDropdown from '../components/SelectDropdown.jsx';
 import { STORE_CONFIG } from '../config/store.js';
 import { useCatalog } from '../context/CatalogContext.jsx';
 import { getProductPath, getProductSlug, getProductPublicToken } from '../utils/productUrl.js';
@@ -90,7 +91,7 @@ function ProductDetailContent({ product, onAddToCart }) {
               const values = Array.isArray(rawValue) ? rawValue : [rawValue];
               const label = String(key).replace(/[_-]+/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
               if (Array.isArray(rawValue) && values.length > 1) {
-                return <label key={key} className="block text-xs font-medium text-gray-600">{label}<select value={options[key] ?? String(values[0])} onChange={(event) => setOptions((current) => ({ ...current, [key]: event.target.value }))} className="mt-1.5 w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-[#111827] focus:border-brand-lavender focus:outline-none">{values.map((value) => <option key={String(value)} value={String(value)}>{String(value)}</option>)}</select></label>;
+                return <label key={key} className="block text-xs font-medium text-gray-600">{label}<SelectDropdown id={`product-option-${key}`} label={label} options={values.map((value) => ({ value: String(value), label: String(value) }))} value={options[key] ?? String(values[0])} onChange={(value) => setOptions((current) => ({ ...current, [key]: value }))} className="mt-1.5 w-full" /></label>;
               }
               return <p key={key} className="text-xs text-gray-600"><span className="font-medium text-[#111827]">{label}:</span> {String(values[0])}</p>;
             })}
@@ -180,6 +181,7 @@ export default function ProductDetailPage({ onAddToCart, onQuickAdd }) {
 
   const product = useMemo(
     () => products.find((item) => {
+      if (item.activo === false) return false;
       const token = getProductPublicToken(item.id);
       return (
         getProductSlug(item) === slug ||

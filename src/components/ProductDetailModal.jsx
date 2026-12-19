@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { MessageCircle, Minus, Plus, ShoppingBag, X } from 'lucide-react';
 import ProductImage from './ProductImage.jsx';
+import SelectDropdown from './SelectDropdown.jsx';
 import { buildSingleProductWhatsAppUrl, formatPrice, getDiscountPercent, getEffectivePrice, getValidOffer } from '../utils/format.js';
 
 function formatAttributeName(name) {
@@ -30,7 +31,7 @@ export default function ProductDetailModal({ product, onClose, onAddToCart }) {
             <p className="mt-4 whitespace-pre-line text-sm leading-relaxed text-gray-600">{product.descripcion || 'Sin descripción disponible.'}</p>
             {Object.keys(attributes).length > 0 && <div className="mt-5 space-y-3"><h3 className="text-sm font-semibold">Detalles y opciones</h3>{Object.entries(attributes).map(([key, value]) => {
               const values = Array.isArray(value) ? value : [value];
-              if (values.length > 1) return <label key={key} className="block text-xs text-gray-600">{formatAttributeName(key)}<select value={options[key] ?? String(values[0])} onChange={(event) => setOptions((current) => ({ ...current, [key]: event.target.value }))} className="mt-1.5 w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-[#111827]">{values.map((option) => <option key={String(option)} value={String(option)}>{String(option)}</option>)}</select></label>;
+              if (values.length > 1) { const label = formatAttributeName(key); return <label key={key} className="block text-xs text-gray-600">{label}<SelectDropdown id={`modal-option-${key}`} label={label} options={values.map((option) => ({ value: String(option), label: String(option) }))} value={options[key] ?? String(values[0])} onChange={(value) => setOptions((current) => ({ ...current, [key]: value }))} className="mt-1.5 w-full" /></label>; }
               return <p key={key} className="text-xs text-gray-600"><span className="font-medium text-[#111827]">{formatAttributeName(key)}:</span> {String(values[0])}</p>;
             })}</div>}
             <div className="mt-6 flex items-center justify-between rounded-lg border border-gray-200 px-3 py-2"><span className="text-sm">Cantidad</span><div className="flex items-center gap-3"><button type="button" onClick={() => setQuantity((value) => Math.max(1, value - 1))} aria-label="Reducir cantidad"><Minus className="h-4 w-4" /></button><span className="min-w-5 text-center text-sm">{quantity}</span><button type="button" onClick={() => setQuantity((value) => Math.min(99, value + 1))} aria-label="Aumentar cantidad"><Plus className="h-4 w-4" /></button></div></div>
