@@ -18,9 +18,11 @@ export default function ProductFormModal({
   const [precio, setPrecio] = useState(
     initialProduct?.precio !== undefined ? String(initialProduct.precio) : ''
   );
+  const [precioOferta, setPrecioOferta] = useState(initialProduct?.precio_oferta == null ? '' : String(initialProduct.precio_oferta));
   const [categoria, setCategoria] = useState(initialProduct?.categoria ?? '');
   const [imagenUrl, setImagenUrl] = useState(initialProduct?.imagen_url ?? '');
   const [descripcion, setDescripcion] = useState(initialProduct?.descripcion ?? '');
+  const [atributosJson, setAtributosJson] = useState(JSON.stringify(initialProduct?.atributos ?? {}, null, 2));
   const [destacado, setDestacado] = useState(Boolean(initialProduct?.destacado));
 
   const [isSaving, setIsSaving] = useState(false);
@@ -70,13 +72,26 @@ export default function ProductFormModal({
     setErrorMessage('');
     setIsSaving(true);
 
+    let atributos;
+    try {
+      atributos = JSON.parse(atributosJson || '{}');
+      if (!atributos || Array.isArray(atributos) || typeof atributos !== 'object') throw new Error('Los atributos deben ser un objeto JSON.');
+    } catch {
+      setIsSaving(false);
+      setErrorMessage('Los atributos deben ser un objeto JSON válido. Ejemplo: {"color":"Negro","tamaño":["A5","A4"]}');
+      return;
+    }
+
     const result = await onSave({
       nombre,
       precio,
+      precio_oferta: precioOferta,
       categoria,
       imagen_url: imagenUrl,
       descripcion,
+      atributos,
       destacado,
+      activo: initialProduct?.activo !== false,
     });
 
     setIsSaving(false);
@@ -216,6 +231,11 @@ export default function ProductFormModal({
           </div>
 
           <div>
+            <label htmlFor="prod-offer-price" className="mb-1.5 block text-xs font-medium text-gray-700">Precio de oferta ({STORE_CONFIG.currencySymbol}, opcional)</label>
+            <input id="prod-offer-price" type="number" min="0" step="0.01" value={precioOferta} onChange={(event) => setPrecioOferta(event.target.value)} placeholder="Dejar vacío si no aplica" className="w-full rounded-lg border border-gray-200 bg-[#F9FAFB] px-3.5 py-2.5 text-sm text-[#111827] tabular-nums placeholder:text-gray-400 focus:border-brand-lavender focus:bg-white focus:outline-none" />
+          </div>
+
+          <div>
             <label
               htmlFor="prod-desc"
               className="mb-1.5 block text-xs font-medium text-gray-700"
@@ -230,6 +250,12 @@ export default function ProductFormModal({
               placeholder="Describe materiales, medidas, detalles y cuidados..."
               className="w-full resize-y rounded-lg border border-gray-200 bg-[#F9FAFB] px-3.5 py-2.5 text-sm text-[#111827] placeholder:text-gray-400 focus:border-brand-lavender focus:bg-white focus:outline-none"
             />
+          </div>
+
+          <div>
+            <label htmlFor="prod-attributes" className="mb-1.5 block text-xs font-medium text-gray-700">Atributos y opciones (JSON)</label>
+            <textarea id="prod-attributes" rows={3} value={atributosJson} onChange={(event) => setAtributosJson(event.target.value)} placeholder={'{"color":"Negro","size":["A5","A4"]}'} className="w-full resize-y rounded-lg border border-gray-200 bg-[#F9FAFB] px-3.5 py-2.5 font-mono text-xs text-[#111827] placeholder:text-gray-400 focus:border-brand-lavender focus:bg-white focus:outline-none" />
+            <p className="mt-1 text-[11px] text-gray-400">Los valores en arreglos se mostrarán como opciones seleccionables.</p>
           </div>
 
           <label

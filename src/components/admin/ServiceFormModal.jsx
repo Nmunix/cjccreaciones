@@ -43,7 +43,7 @@ export default function ServiceFormModal({ initialService, onClose, onSave, onUp
     event.preventDefault();
     setError('');
     setIsSaving(true);
-    const result = await onSave({ nombre, precio, descripcion, imagen_url: imagenUrl, destacado });
+    const result = await onSave({ nombre, precio, descripcion, imagen_url: imagenUrl, destacado, activo: initialService?.activo !== false });
     setIsSaving(false);
     if (result?.error) setError(result.error);
     else onClose();

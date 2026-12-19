@@ -12,10 +12,12 @@ export default function CategoriesManager({
   onFeedback,
 }) {
   const [newName, setNewName] = useState('');
+  const [newImageUrl, setNewImageUrl] = useState('');
   const [isCreating, setIsCreating] = useState(false);
 
   const [editingId, setEditingId] = useState(null);
   const [editingName, setEditingName] = useState('');
+  const [editingImageUrl, setEditingImageUrl] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [busyId, setBusyId] = useState(null);
 
@@ -29,20 +31,21 @@ export default function CategoriesManager({
     if (!newName.trim()) return;
 
     setIsCreating(true);
-    const result = await onCreate(newName);
+    const result = await onCreate(newName, newImageUrl);
     setIsCreating(false);
 
     if (result.error) {
       onFeedback('error', result.error);
     } else {
       setNewName('');
+      setNewImageUrl('');
       onFeedback('success', `Categoría "${result.data.nombre}" añadida.`);
     }
   }
 
   async function handleRename(category) {
     setBusyId(category.id);
-    const result = await onRename(category, editingName);
+    const result = await onRename(category, editingName, editingImageUrl);
     setBusyId(null);
 
     if (result.error) {
@@ -86,6 +89,10 @@ export default function CategoriesManager({
             placeholder="Nueva categoría (ej. Personalizados, Hogar...)"
             className="w-full rounded-lg border border-gray-200 bg-[#F9FAFB] px-3.5 py-2.5 text-sm text-[#111827] placeholder:text-gray-400 focus:border-brand-lavender focus:bg-white focus:outline-none disabled:opacity-60"
           />
+        </div>
+        <div className="flex-1">
+          <label htmlFor="new-category-image" className="sr-only">URL de imagen de categoría</label>
+          <input id="new-category-image" type="url" value={newImageUrl} disabled={isReadOnly || isCreating} onChange={(event) => setNewImageUrl(event.target.value)} placeholder="URL de imagen (opcional)" className="w-full rounded-lg border border-gray-200 bg-[#F9FAFB] px-3.5 py-2.5 text-sm text-[#111827] placeholder:text-gray-400 focus:border-brand-lavender focus:bg-white focus:outline-none disabled:opacity-60" />
         </div>
         <button
           type="submit"
@@ -136,6 +143,7 @@ export default function CategoriesManager({
                       }}
                       className="w-full max-w-xs rounded-lg border border-brand-lavender bg-white px-3 py-1.5 text-sm text-[#111827] focus:outline-none"
                     />
+                    <input type="url" aria-label="URL de portada de categoría" value={editingImageUrl} disabled={isBusy} onChange={(event) => setEditingImageUrl(event.target.value)} placeholder="URL de portada" className="w-full max-w-xs rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm text-[#111827]" />
                     <button
                       type="button"
                       disabled={isBusy || !editingName.trim()}
@@ -198,6 +206,7 @@ export default function CategoriesManager({
                             setConfirmDeleteId(null);
                             setEditingId(category.id);
                             setEditingName(category.nombre);
+                            setEditingImageUrl(category.imagen_url || '');
                           }}
                           aria-label={`Renombrar ${category.nombre}`}
                           className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 text-gray-600 transition-colors hover:border-brand-lavender hover:text-[#111827]"

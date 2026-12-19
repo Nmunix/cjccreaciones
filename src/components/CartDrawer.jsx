@@ -122,7 +122,7 @@ export default function CartDrawer({
                         </Link>
                         <button
                           type="button"
-                          onClick={() => onRemoveItem(item.id)}
+                          onClick={() => onRemoveItem(item.cartKey ?? item.id)}
                           aria-label={`Eliminar ${item.nombre} del carrito`}
                           className="shrink-0 rounded-md p-1 text-gray-400 transition-colors hover:bg-gray-100 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-lavender"
                         >
@@ -130,15 +130,14 @@ export default function CartDrawer({
                         </button>
                       </div>
 
-                      <p className="mt-1 text-xs text-gray-500 tabular-nums">
-                        {formatPrice(item.precio)} c/u
-                      </p>
+                      {item.opciones && Object.keys(item.opciones).length > 0 && <p className="mt-1 text-xs text-gray-500">{Object.entries(item.opciones).map(([key, value]) => `${key}: ${value}`).join(' · ')}</p>}
+                      <div className="mt-1 flex items-baseline gap-1.5 text-xs tabular-nums"><p className="text-gray-500">{formatPrice(item.precio)} c/u</p>{item.precio_original > item.precio && <span className="text-[10px] text-gray-400 line-through">{formatPrice(item.precio_original)}</span>}</div>
 
                       <div className="mt-auto flex items-center justify-between pt-3">
                         <div className="inline-flex items-center rounded-md border border-gray-200 bg-white">
                           <button
                             type="button"
-                            onClick={() => onUpdateQuantity(item.id, -1)}
+                            onClick={() => onUpdateQuantity(item.cartKey ?? item.id, -1)}
                             disabled={item.cantidad <= 1}
                             aria-label={`Restar una unidad de ${item.nombre}`}
                             className="inline-flex h-7 w-7 items-center justify-center text-[#111827] transition-colors hover:bg-[#F9FAFB] disabled:text-gray-300 disabled:hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-lavender focus-visible:ring-inset"
@@ -152,7 +151,7 @@ export default function CartDrawer({
 
                           <button
                             type="button"
-                            onClick={() => onUpdateQuantity(item.id, 1)}
+                            onClick={() => onUpdateQuantity(item.cartKey ?? item.id, 1)}
                             disabled={item.cantidad >= 99}
                             aria-label={`Sumar una unidad de ${item.nombre}`}
                             className="inline-flex h-7 w-7 items-center justify-center text-[#111827] transition-colors hover:bg-[#F9FAFB] disabled:text-gray-300 disabled:hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-lavender focus-visible:ring-inset"

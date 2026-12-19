@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, MessageCircle, Minus, Plus, ShoppingBag } from 'lucide-react';
-import { Link, Navigate, useParams } from 'react-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, MessageCircle, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react';
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import ProductCard from '../components/ProductCard.jsx';
 import ProductImage from '../components/ProductImage.jsx';
+import SelectDropdown from '../components/SelectDropdown.jsx';
 import { STORE_CONFIG } from '../config/store.js';
 import { useCatalog } from '../context/CatalogContext.jsx';
 import { getProductPath, getProductSlug, getProductPublicToken } from '../utils/productUrl.js';
@@ -10,6 +11,9 @@ import { getProductRecommendations } from '../utils/recommendations.js';
 import {
   buildSingleProductWhatsAppUrl,
   formatPrice,
+  getEffectivePrice,
+  getValidOffer,
+  getDiscountPercent,
 } from '../utils/format.js';
 
 function ProductDetailSkeleton() {
@@ -32,28 +36,34 @@ function ProductDetailSkeleton() {
   );
 }
 
-function ProductDetailContent({ product, onAddToCart }) {
+function ProductDetailContent({ product, onAddToCart, cartItems, onUpdateQuantity, onRemoveItem }) {
   const [quantity, setQuantity] = useState(1);
+  const attributes = product.atributos && typeof product.atributos === 'object' ? product.atributos : {};
+  const [options, setOptions] = useState(() => Object.fromEntries(Object.entries(attributes).map(([key, value]) => [key, String(Array.isArray(value) ? value[0] ?? '' : value ?? '')])));
 
   useEffect(() => {
     document.title = `${product.nombre} — ${STORE_CONFIG.name}`;
   }, [product.nombre]);
 
-  const subtotal = (Number(product.precio) || 0) * quantity;
-  const whatsappUrl = buildSingleProductWhatsAppUrl(product, quantity);
+  const cartItem = cartItems.find((item) => String(item.id) === String(product.id) && JSON.stringify(item.opciones || {}) === JSON.stringify(options));
+  const subtotal = getEffectivePrice(product) * quantity;
+  const whatsappUrl = buildSingleProductWhatsAppUrl(product, quantity, options);
+  const offerPrice = getValidOffer(product);
+  const discountPercent = getDiscountPercent(product);
 
   return (
-    <div className="grid grid-cols-1 items-start gap-8 md:grid-cols-2 lg:gap-14">
-      <div className="aspect-square w-full overflow-hidden rounded-2xl border border-gray-100 bg-[#F9FAFB]">
+    <div className="grid min-w-0 grid-cols-1 items-start gap-8 md:grid-cols-2 lg:gap-14">
+      <div className="relative aspect-square w-full overflow-hidden rounded-2xl border border-gray-100 bg-[#F9FAFB]">
         <ProductImage
           src={product.imagen_url}
           alt={product.nombre}
           loading="eager"
           iconClassName="h-12 w-12"
         />
+        {offerPrice && <span className="absolute left-4 top-4 rounded-full bg-[#111827] px-3 py-1.5 text-xs font-semibold text-white">-{discountPercent}%</span>}
       </div>
 
-      <div className="flex flex-col md:sticky md:top-24">
+      <div className="min-w-0 break-words [overflow-wrap:anywhere] flex flex-col md:sticky md:top-24">
         {product.categoria && (
           <span className="mb-2 text-xs font-medium tracking-wider text-gray-400 uppercase">
             {product.categoria}
@@ -64,15 +74,30 @@ function ProductDetailContent({ product, onAddToCart }) {
           {product.nombre}
         </h1>
 
-        <p className="mt-4 text-2xl font-semibold text-[#111827] tabular-nums">
-          {formatPrice(product.precio)}
-        </p>
+        <div className="mt-4 flex items-baseline gap-2 tabular-nums">
+          <p className="text-2xl font-semibold text-[#111827]">{formatPrice(getEffectivePrice(product))}</p>
+          {offerPrice && <span className="text-sm text-gray-400 line-through">{formatPrice(product.precio)}</span>}
+        </div>
 
         <div className="my-6 h-px bg-gray-100" />
 
         <div className="text-sm leading-relaxed whitespace-pre-line text-gray-600 sm:text-base">
           {product.descripcion?.trim() || 'Sin descripción disponible.'}
         </div>
+
+        {Object.keys(attributes).length > 0 && (
+          <section aria-label="Atributos y opciones del producto" className="mt-5 space-y-3">
+            <h2 className="text-sm font-semibold text-[#111827]">Detalles y opciones</h2>
+            {Object.entries(attributes).map(([key, rawValue]) => {
+              const values = Array.isArray(rawValue) ? rawValue : [rawValue];
+              const label = String(key).replace(/[_-]+/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+              if (Array.isArray(rawValue) && values.length > 1) {
+                return <label key={key} className="block text-xs font-medium text-gray-600">{label}<SelectDropdown id={`product-option-${key}`} label={label} options={values.map((value) => ({ value: String(value), label: String(value) }))} value={options[key] ?? String(values[0])} onChange={(value) => setOptions((current) => ({ ...current, [key]: value }))} className="mt-1.5 w-full" /></label>;
+              }
+              return <p key={key} className="text-xs text-gray-600"><span className="font-medium text-[#111827]">{label}:</span> {String(values[0])}</p>;
+            })}
+          </section>
+        )}
 
         <div className="mt-8 space-y-4">
           <div className="flex items-center justify-between rounded-xl border border-gray-100 bg-[#F9FAFB] px-4 py-3">
@@ -124,14 +149,18 @@ function ProductDetailContent({ product, onAddToCart }) {
               </a>
             )}
 
-            <button
-              type="button"
-              onClick={() => onAddToCart(product, quantity)}
-              className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-[#111827] px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-[#1F2937] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111827] focus-visible:ring-offset-2"
-            >
-              <ShoppingBag className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              <span>Añadir al carrito</span>
-            </button>
+            {cartItem ? (
+              <div className="animate-scale-in inline-flex flex-1 items-center justify-between overflow-hidden rounded-lg border border-gray-200 bg-white text-sm font-medium text-[#111827]">
+                <button type="button" onClick={() => cartItem.cantidad <= 1 ? onRemoveItem(cartItem.cartKey) : onUpdateQuantity(cartItem.cartKey, -1)} aria-label={cartItem.cantidad <= 1 ? 'Eliminar del carrito' : 'Restar una unidad'} className="inline-flex h-12 w-12 shrink-0 items-center justify-center hover:bg-gray-50">{cartItem.cantidad <= 1 ? <Trash2 className="h-4 w-4 text-gray-500"/> : <Minus className="h-4 w-4"/>}</button>
+                <span className="px-2 text-center">{cartItem.cantidad} en el carrito</span>
+                <button type="button" onClick={() => onUpdateQuantity(cartItem.cartKey, 1)} aria-label="Agregar otra unidad" className="inline-flex h-12 w-12 shrink-0 items-center justify-center bg-[#111827] text-white hover:bg-[#1F2937]"><Plus className="h-4 w-4"/></button>
+              </div>
+            ) : (
+              <button type="button" onClick={() => onAddToCart(product, quantity, options)} className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-[#111827] px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-[#1F2937] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111827] focus-visible:ring-offset-2">
+                <ShoppingBag className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                <span>Añadir al carrito</span>
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -139,12 +168,25 @@ function ProductDetailContent({ product, onAddToCart }) {
   );
 }
 
-export default function ProductDetailPage({ onAddToCart, onQuickAdd }) {
+export default function ProductDetailPage({ onAddToCart, onQuickAdd, cartItems = [], onUpdateQuantity, onRemoveItem }) {
   const { slug } = useParams();
-  const { products, isLoading, errorMessage } = useCatalog();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const promotionTitle = location.state?.promotionTitle;
+  const { products, isLoading, errorMessage, loadAllProducts, isDemoMode } = useCatalog();
+  const didLoadAllRef = useRef(false);
+  const [isLoadingAllProducts, setIsLoadingAllProducts] = useState(false);
+
+  useEffect(() => {
+    if (isLoading || isDemoMode || didLoadAllRef.current) return;
+    didLoadAllRef.current = true;
+    setIsLoadingAllProducts(true);
+    loadAllProducts().finally(() => setIsLoadingAllProducts(false));
+  }, [isLoading, isDemoMode, loadAllProducts]);
 
   const product = useMemo(
     () => products.find((item) => {
+      if (item.activo === false) return false;
       const token = getProductPublicToken(item.id);
       return (
         getProductSlug(item) === slug ||
@@ -167,16 +209,17 @@ export default function ProductDetailPage({ onAddToCart, onQuickAdd }) {
   return (
     <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
       <nav aria-label="Navegación" className="mb-6 sm:mb-8">
-        <Link
-          to="/"
+        <button
+          type="button"
+          onClick={() => promotionTitle && window.history.length > 1 ? navigate(-1) : navigate('/')}
           className="inline-flex items-center gap-2 rounded-md text-sm font-medium text-gray-500 transition-colors hover:text-[#111827] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-lavender focus-visible:ring-offset-2"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          Volver al catálogo
-        </Link>
+          {promotionTitle ? `Volver a Promoción de ${promotionTitle}` : 'Volver al catálogo'}
+        </button>
       </nav>
 
-      {isLoading ? (
+      {isLoading || isLoadingAllProducts ? (
         <ProductDetailSkeleton />
       ) : !product ? (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-gray-100 bg-[#F9FAFB] px-6 py-20 text-center">
@@ -200,6 +243,9 @@ export default function ProductDetailPage({ onAddToCart, onQuickAdd }) {
             key={product.id}
             product={product}
             onAddToCart={onAddToCart}
+            cartItems={cartItems}
+            onUpdateQuantity={onUpdateQuantity}
+            onRemoveItem={onRemoveItem}
           />
 
           {relatedProducts.length > 0 && (
@@ -219,6 +265,9 @@ export default function ProductDetailPage({ onAddToCart, onQuickAdd }) {
                     key={item.id}
                     product={item}
                     onQuickAdd={onQuickAdd}
+                    cartItems={cartItems}
+                    onUpdateQuantity={onUpdateQuantity}
+                    onRemoveItem={onRemoveItem}
                   />
                 ))}
               </div>
