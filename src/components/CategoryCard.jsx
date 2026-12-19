@@ -15,7 +15,7 @@ export default function CategoryCard({ category }) {
       </div>
       <div className="flex items-center justify-between gap-3 px-4 py-4">
         <h2 className="min-w-0 break-words text-sm font-medium text-[#111827] sm:text-base">{category.nombre}</h2>
-        <span className="inline-flex shrink-0 items-center gap-1 text-xs text-gray-500 transition-colors group-hover:text-[#111827]">Explorar <ArrowRight className="h-3.5 w-3.5" /></span>
+        <ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0 text-gray-500 transition-transform group-hover:translate-x-1 group-hover:text-[#111827]" />
       </div>
     </Link>
   );

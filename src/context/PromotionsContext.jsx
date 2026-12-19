@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import { isSupabaseConfigured, supabase } from '../lib/supabase.js';
 
 const PROMOTIONS_STORAGE_KEY = 'cjc_demo_promotions_v1';
-const PROMOTION_COLUMNS = 'id, titulo, imagen_url, destino_tipo, destino_valor, activa';
+const PROMOTION_COLUMNS = 'id, titulo, imagen_url, destino_tipo, destino_valor, producto_ids, activa';
 const PromotionsContext = createContext(null);
 
 function readDemoPromotions() {
@@ -43,10 +43,12 @@ export function PromotionsProvider({ children }) {
     const destino_tipo = String(input.destino_tipo ?? '').trim();
     const destino_valor = String(input.destino_valor ?? '').trim();
     const imagen_url = String(input.imagen_url ?? '').trim();
+    const producto_ids = [...new Set((input.producto_ids || []).map(String).filter(Boolean))];
     if (!titulo) return { error: 'Escribe el título de la promoción.' };
-    if (!['categoria', 'ofertas', 'producto'].includes(destino_tipo)) return { error: 'Selecciona un destino válido.' };
-    if (destino_tipo !== 'ofertas' && !destino_valor) return { error: 'Indica el destino de la promoción.' };
-    const payload = { titulo, imagen_url: imagen_url || null, destino_tipo, destino_valor: destino_tipo === 'ofertas' ? null : destino_valor, activa: true };
+    if (!['categoria', 'ofertas', 'productos'].includes(destino_tipo)) return { error: 'Selecciona un destino válido.' };
+    if (destino_tipo === 'categoria' && !destino_valor) return { error: 'Selecciona una categoría.' };
+    if (destino_tipo === 'productos' && !producto_ids.length) return { error: 'Selecciona al menos un producto.' };
+    const payload = { titulo, imagen_url: imagen_url || null, destino_tipo, destino_valor: destino_tipo === 'categoria' ? destino_valor : null, producto_ids: destino_tipo === 'productos' ? producto_ids : [], activa: true };
     if (!isSupabaseConfigured || !supabase) {
       const created = { ...payload, id: `demo-promo-${Date.now()}` };
       setPromotions((current) => { const next = [...current, created]; saveDemoPromotions(next); return next; });

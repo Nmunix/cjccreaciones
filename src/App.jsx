@@ -10,6 +10,7 @@ import { useCart } from './hooks/useCart.js';
 import CatalogPage from './pages/CatalogPage.jsx';
 const ProductDetailPage = lazy(() => import('./pages/ProductDetailPage.jsx'));
 const CategoryPage = lazy(() => import('./pages/CategoryPage.jsx'));
+const PromotionPage = lazy(() => import('./pages/PromotionPage.jsx'));
 const SearchResultsPage = lazy(() => import('./pages/SearchResultsPage.jsx'));
 const AdminPage = lazy(() => import('./pages/AdminPage.jsx'));
 
@@ -91,6 +92,7 @@ export default function App() {
             path="/ofertas"
             element={<Suspense fallback={<main className="mx-auto w-full max-w-7xl flex-1 px-4 py-16 text-sm text-gray-500">Cargando ofertas...</main>}><CategoryPage section="ofertas" onQuickAdd={(product) => addItem(product, 1)} /></Suspense>}
           />
+          <Route path="/promocion/:id" element={<Suspense fallback={<main className="flex-1 px-4 py-16 text-center text-sm text-gray-500">Cargando promoción...</main>}><PromotionPage onQuickAdd={(product) => addItem(product, 1)} /></Suspense>} />
           <Route
             path="/categoria/:slug"
             element={<Suspense fallback={<main className="mx-auto w-full max-w-7xl flex-1 px-4 py-16 text-sm text-gray-500">Cargando categoría...</main>}><CategoryPage onQuickAdd={(product) => addItem(product, 1)} /></Suspense>}
