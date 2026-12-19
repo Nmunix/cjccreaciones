@@ -5,6 +5,7 @@ import Footer from './components/Footer.jsx';
 import Header from './components/Header.jsx';
 import { CatalogProvider } from './context/CatalogContext.jsx';
 import { ServicesProvider } from './context/ServicesContext.jsx';
+import { PromotionsProvider } from './context/PromotionsContext.jsx';
 import { useCart } from './hooks/useCart.js';
 import CatalogPage from './pages/CatalogPage.jsx';
 const ProductDetailPage = lazy(() => import('./pages/ProductDetailPage.jsx'));
@@ -64,6 +65,7 @@ export default function App() {
   return (
     <CatalogProvider>
       <ServicesProvider>
+      <PromotionsProvider>
       <ScrollToTop />
       <div className="flex min-h-dvh flex-col bg-white text-[#111827]">
         <Header
@@ -78,16 +80,20 @@ export default function App() {
           <Route
             path="/"
             element={
-              <CatalogPage />
+              <CatalogPage onAddToCart={handleAddAndOpenCart} />
             }
           />
           <Route
             path="/buscar"
-            element={<Suspense fallback={<main className="mx-auto w-full max-w-7xl flex-1 px-4 py-16 text-sm text-gray-500">Buscando productos...</main>}><SearchResultsPage onQuickAdd={(product) => addItem(product, 1)} onAddToCart={handleAddAndOpenCart} /></Suspense>}
+            element={<Suspense fallback={<main className="mx-auto w-full max-w-7xl flex-1 px-4 py-16 text-sm text-gray-500">Buscando productos...</main>}><SearchResultsPage onQuickAdd={(product) => addItem(product, 1)} /></Suspense>}
+          />
+          <Route
+            path="/ofertas"
+            element={<Suspense fallback={<main className="mx-auto w-full max-w-7xl flex-1 px-4 py-16 text-sm text-gray-500">Cargando ofertas...</main>}><CategoryPage section="ofertas" onQuickAdd={(product) => addItem(product, 1)} /></Suspense>}
           />
           <Route
             path="/categoria/:slug"
-            element={<Suspense fallback={<main className="mx-auto w-full max-w-7xl flex-1 px-4 py-16 text-sm text-gray-500">Cargando categoría...</main>}><CategoryPage onQuickAdd={(product) => addItem(product, 1)} onAddToCart={handleAddAndOpenCart} /></Suspense>}
+            element={<Suspense fallback={<main className="mx-auto w-full max-w-7xl flex-1 px-4 py-16 text-sm text-gray-500">Cargando categoría...</main>}><CategoryPage onQuickAdd={(product) => addItem(product, 1)} /></Suspense>}
           />
           <Route
             path="/producto/:slug"
@@ -137,6 +143,7 @@ export default function App() {
           onClearCart={clearCart}
         />
       </div>
+      </PromotionsProvider>
       </ServicesProvider>
     </CatalogProvider>
   );

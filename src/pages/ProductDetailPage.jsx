@@ -10,6 +10,9 @@ import { getProductRecommendations } from '../utils/recommendations.js';
 import {
   buildSingleProductWhatsAppUrl,
   formatPrice,
+  getEffectivePrice,
+  getValidOffer,
+  getDiscountPercent,
 } from '../utils/format.js';
 
 function ProductDetailSkeleton() {
@@ -34,26 +37,31 @@ function ProductDetailSkeleton() {
 
 function ProductDetailContent({ product, onAddToCart }) {
   const [quantity, setQuantity] = useState(1);
+  const attributes = product.atributos && typeof product.atributos === 'object' ? product.atributos : {};
+  const [options, setOptions] = useState(() => Object.fromEntries(Object.entries(attributes).map(([key, value]) => [key, String(Array.isArray(value) ? value[0] ?? '' : value ?? '')])));
 
   useEffect(() => {
     document.title = `${product.nombre} — ${STORE_CONFIG.name}`;
   }, [product.nombre]);
 
-  const subtotal = (Number(product.precio) || 0) * quantity;
-  const whatsappUrl = buildSingleProductWhatsAppUrl(product, quantity);
+  const subtotal = getEffectivePrice(product) * quantity;
+  const whatsappUrl = buildSingleProductWhatsAppUrl(product, quantity, options);
+  const offerPrice = getValidOffer(product);
+  const discountPercent = getDiscountPercent(product);
 
   return (
-    <div className="grid grid-cols-1 items-start gap-8 md:grid-cols-2 lg:gap-14">
-      <div className="aspect-square w-full overflow-hidden rounded-2xl border border-gray-100 bg-[#F9FAFB]">
+    <div className="grid min-w-0 grid-cols-1 items-start gap-8 md:grid-cols-2 lg:gap-14">
+      <div className="relative aspect-square w-full overflow-hidden rounded-2xl border border-gray-100 bg-[#F9FAFB]">
         <ProductImage
           src={product.imagen_url}
           alt={product.nombre}
           loading="eager"
           iconClassName="h-12 w-12"
         />
+        {offerPrice && <span className="absolute left-4 top-4 rounded-full bg-[#111827] px-3 py-1.5 text-xs font-semibold text-white">-{discountPercent}%</span>}
       </div>
 
-      <div className="flex flex-col md:sticky md:top-24">
+      <div className="min-w-0 break-words [overflow-wrap:anywhere] flex flex-col md:sticky md:top-24">
         {product.categoria && (
           <span className="mb-2 text-xs font-medium tracking-wider text-gray-400 uppercase">
             {product.categoria}
@@ -64,15 +72,30 @@ function ProductDetailContent({ product, onAddToCart }) {
           {product.nombre}
         </h1>
 
-        <p className="mt-4 text-2xl font-semibold text-[#111827] tabular-nums">
-          {formatPrice(product.precio)}
-        </p>
+        <div className="mt-4 flex items-baseline gap-2 tabular-nums">
+          <p className="text-2xl font-semibold text-[#111827]">{formatPrice(getEffectivePrice(product))}</p>
+          {offerPrice && <span className="text-sm text-gray-400 line-through">{formatPrice(product.precio)}</span>}
+        </div>
 
         <div className="my-6 h-px bg-gray-100" />
 
         <div className="text-sm leading-relaxed whitespace-pre-line text-gray-600 sm:text-base">
           {product.descripcion?.trim() || 'Sin descripción disponible.'}
         </div>
+
+        {Object.keys(attributes).length > 0 && (
+          <section aria-label="Atributos y opciones del producto" className="mt-5 space-y-3">
+            <h2 className="text-sm font-semibold text-[#111827]">Detalles y opciones</h2>
+            {Object.entries(attributes).map(([key, rawValue]) => {
+              const values = Array.isArray(rawValue) ? rawValue : [rawValue];
+              const label = String(key).replace(/[_-]+/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+              if (Array.isArray(rawValue) && values.length > 1) {
+                return <label key={key} className="block text-xs font-medium text-gray-600">{label}<select value={options[key] ?? String(values[0])} onChange={(event) => setOptions((current) => ({ ...current, [key]: event.target.value }))} className="mt-1.5 w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-[#111827] focus:border-brand-lavender focus:outline-none">{values.map((value) => <option key={String(value)} value={String(value)}>{String(value)}</option>)}</select></label>;
+              }
+              return <p key={key} className="text-xs text-gray-600"><span className="font-medium text-[#111827]">{label}:</span> {String(values[0])}</p>;
+            })}
+          </section>
+        )}
 
         <div className="mt-8 space-y-4">
           <div className="flex items-center justify-between rounded-xl border border-gray-100 bg-[#F9FAFB] px-4 py-3">
@@ -126,7 +149,7 @@ function ProductDetailContent({ product, onAddToCart }) {
 
             <button
               type="button"
-              onClick={() => onAddToCart(product, quantity)}
+              onClick={() => onAddToCart(product, quantity, options)}
               className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-[#111827] px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-[#1F2937] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111827] focus-visible:ring-offset-2"
             >
               <ShoppingBag className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />

@@ -2,15 +2,18 @@ import { useEffect, useMemo } from 'react';
 import { Link } from 'react-router';
 import CategoryCard from '../components/CategoryCard.jsx';
 import HeroCarousel from '../components/HeroCarousel.jsx';
+import PromotionsSection from '../components/PromotionsSection.jsx';
 import { STORE_CONFIG } from '../config/store.js';
 import { useCatalog } from '../context/CatalogContext.jsx';
 import { useServices } from '../context/ServicesContext.jsx';
+import { usePromotions } from '../context/PromotionsContext.jsx';
 
 export const ALL_CATEGORY = 'Todos';
 
-export default function CatalogPage() {
+export default function CatalogPage({ onAddToCart }) {
   const { products, featuredProducts, categories, isLoading } = useCatalog();
   const { services, featuredServices, isLoading: servicesLoading } = useServices();
+  const { promotions } = usePromotions();
 
   const categoryCards = useMemo(() => {
     const list = categories.map((category) => ({
@@ -21,8 +24,12 @@ export default function CatalogPage() {
     if (!list.some((category) => category.nombre.toLowerCase() === 'servicios')) {
       list.push({ id: 'services', nombre: 'Servicios', slug: 'servicios', imagen_url: services[0]?.imagen_url || featuredServices[0]?.imagen_url || '' });
     }
+    const offerPromotion = promotions.find((promotion) => promotion.activa && String(promotion.destino_tipo).toLowerCase() === 'ofertas');
+    if (!list.some((category) => category.slug === 'ofertas')) {
+      list.push({ id: 'offers', nombre: 'Ofertas 🔥', slug: 'ofertas', imagen_url: offerPromotion?.imagen_url || '' });
+    }
     return list;
-  }, [categories, products, featuredServices, services]);
+  }, [categories, products, featuredServices, services, promotions]);
 
   useEffect(() => { document.title = `${STORE_CONFIG.name} — Inicio`; }, []);
 
@@ -47,6 +54,7 @@ export default function CatalogPage() {
           <div className="rounded-2xl border border-gray-100 bg-[#F9FAFB] px-6 py-12 text-center text-sm text-gray-500">Aún no hay categorías disponibles.</div>
         )}
       </section>
+      <PromotionsSection onAddToCart={onAddToCart} />
     </main>
   );
 }

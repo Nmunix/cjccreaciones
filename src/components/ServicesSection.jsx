@@ -9,24 +9,9 @@ export default function ServicesSection() {
 
   return (
     <section
-      aria-labelledby="services-heading"
-      className="mt-16 border-t border-gray-100 pt-12 sm:mt-20 sm:pt-16"
+      aria-label="Servicios disponibles"
+      className="w-full"
     >
-      <div className="mb-7 max-w-2xl sm:mb-9">
-        <p className="mb-2 text-xs font-semibold tracking-[0.16em] text-brand-lavender-dark uppercase">
-          Más para tu pedido
-        </p>
-        <h2
-          id="services-heading"
-          className="text-2xl font-semibold tracking-tight text-[#111827] sm:text-3xl"
-        >
-          Servicios
-        </h2>
-        <p className="mt-2 text-sm leading-relaxed text-gray-500 sm:text-base">
-          Consulta las opciones disponibles y coordinamos los detalles contigo por WhatsApp.
-        </p>
-      </div>
-
       {isLoading && services.length === 0 ? (
         <div className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 md:gap-x-6 md:gap-y-10 lg:grid-cols-4">
           {[0, 1, 2, 3].map((item) => (

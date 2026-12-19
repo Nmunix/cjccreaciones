@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, MessageCircle } from 'lucide-react';
 import { Link } from 'react-router';
-import { buildSingleProductWhatsAppUrl, buildWhatsAppContactUrl, formatPrice } from '../utils/format.js';
+import { buildSingleProductWhatsAppUrl, buildWhatsAppContactUrl, formatPrice, getDiscountPercent, getEffectivePrice, getValidOffer } from '../utils/format.js';
 import ProductImage from './ProductImage.jsx';
 import { getProductPath } from '../utils/productUrl.js';
 
@@ -85,7 +85,9 @@ export default function HeroCarousel({ slides = [] }) {
             const whatsappUrl = isService
               ? buildWhatsAppContactUrl(`Hola, quisiera consultar sobre el servicio: ${slide.nombre}.`)
               : buildSingleProductWhatsAppUrl(slide, 1);
-            const imageClassName = 'order-1 block aspect-[4/3] w-full overflow-hidden bg-[#F4F4F5] md:order-2 md:aspect-auto md:h-[400px] lg:h-[440px]';
+            const offerPrice = isService ? null : getValidOffer(slide);
+            const discountPercent = getDiscountPercent(slide);
+            const imageClassName = 'relative order-1 block aspect-[4/3] w-full overflow-hidden bg-[#F4F4F5] md:order-2 md:aspect-auto md:h-[400px] lg:h-[440px]';
             const image = (
               <ProductImage
                 src={slide.imagen_url}
@@ -103,13 +105,10 @@ export default function HeroCarousel({ slides = [] }) {
                 aria-hidden={index !== safeIndex}
                 className="grid w-full shrink-0 grid-cols-1 md:grid-cols-2"
               >
-                {isService ? (
-                  <div className={imageClassName}>{image}</div>
-                ) : (
-                  <Link to={productPath} tabIndex={index === safeIndex ? 0 : -1} className={imageClassName}>
-                    {image}
-                  </Link>
-                )}
+                <div className={imageClassName}>
+                  {isService ? image : <Link to={productPath} tabIndex={index === safeIndex ? 0 : -1} className="block h-full w-full">{image}</Link>}
+                  {offerPrice && <span className="absolute left-4 top-4 rounded-full bg-[#111827] px-3 py-1.5 text-xs font-semibold text-white">-{discountPercent}%</span>}
+                </div>
 
                 <div className={`order-2 flex flex-col justify-center p-6 sm:p-8 md:order-1 md:py-10 lg:py-14 ${count > 1 ? 'md:pr-10 md:pl-16 lg:pr-12 lg:pl-20' : 'md:px-10 lg:px-14'}`}>
                   <div className="mb-3 inline-flex w-fit items-center gap-2 rounded-full border border-brand-lavender-border bg-white px-3 py-1 text-[11px] font-medium tracking-wider text-gray-600 uppercase">
@@ -131,9 +130,10 @@ export default function HeroCarousel({ slides = [] }) {
                     </p>
                   )}
 
-                  <p className="mt-4 text-xl font-semibold text-[#111827] tabular-nums sm:text-2xl">
-                    {isService && slide.precio == null ? 'Consultar precio' : formatPrice(slide.precio)}
-                  </p>
+                  <div className="mt-4 flex flex-wrap items-baseline gap-2 tabular-nums">
+                    <p className="text-xl font-semibold text-[#111827] sm:text-2xl">{isService && slide.precio == null ? 'Consultar precio' : formatPrice(isService ? slide.precio : getEffectivePrice(slide))}</p>
+                    {offerPrice && <span className="text-sm text-gray-400 line-through">{formatPrice(slide.precio)}</span>}
+                  </div>
 
                   <div className="mt-6 flex flex-wrap items-center gap-3">
                     {!isService && (

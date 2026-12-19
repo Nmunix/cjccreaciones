@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { MessageCircle, Minus, Plus, ShoppingBag, X } from 'lucide-react';
 import ProductImage from './ProductImage.jsx';
-import { buildSingleProductWhatsAppUrl, formatPrice } from '../utils/format.js';
+import { buildSingleProductWhatsAppUrl, formatPrice, getDiscountPercent, getEffectivePrice, getValidOffer } from '../utils/format.js';
 
 function formatAttributeName(name) {
   return String(name).replace(/[_-]+/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
@@ -9,22 +9,24 @@ function formatAttributeName(name) {
 
 export default function ProductDetailModal({ product, onClose, onAddToCart }) {
   const attributes = product.atributos && typeof product.atributos === 'object' ? product.atributos : {};
-  const optionEntries = Object.entries(attributes).filter(([, value]) => Array.isArray(value) && value.length > 0);
+  const optionEntries = Object.entries(attributes);
   const [quantity, setQuantity] = useState(1);
-  const [options, setOptions] = useState(() => Object.fromEntries(optionEntries.map(([key, values]) => [key, String(values[0])] )));
+  const [options, setOptions] = useState(() => Object.fromEntries(optionEntries.map(([key, value]) => [key, String(Array.isArray(value) ? value[0] ?? '' : value ?? '')])));
   const whatsappUrl = useMemo(() => buildSingleProductWhatsAppUrl(product, quantity, options), [product, quantity, options]);
+  const offerPrice = getValidOffer(product);
+  const discountPercent = getDiscountPercent(product);
 
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="product-modal-title">
       <button type="button" className="absolute inset-0 bg-black/40 backdrop-blur-[2px]" onClick={onClose} aria-label="Cerrar detalle del producto" />
       <section className="relative z-10 max-h-[92dvh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white shadow-2xl">
         <button type="button" onClick={onClose} aria-label="Cerrar" className="absolute right-3 top-3 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600"><X className="h-4 w-4" /></button>
-        <div className="grid md:grid-cols-2">
-          <div className="aspect-square bg-[#F4F4F5] md:aspect-auto md:min-h-[420px]"><ProductImage src={product.imagen_url} alt={product.nombre} loading="eager" fetchPriority="high" /></div>
-          <div className="p-5 sm:p-7">
+        <div className="grid min-w-0 md:grid-cols-2">
+          <div className="relative aspect-square bg-[#F4F4F5] md:aspect-auto md:min-h-[420px]"><ProductImage src={product.imagen_url} alt={product.nombre} loading="eager" fetchPriority="high" />{offerPrice && <span className="absolute left-4 top-4 rounded-full bg-[#111827] px-3 py-1.5 text-xs font-semibold text-white">-{discountPercent}%</span>}</div>
+          <div className="min-w-0 break-words p-5 sm:p-7">
             {product.categoria && <p className="text-xs font-medium uppercase tracking-wider text-gray-400">{product.categoria}</p>}
             <h2 id="product-modal-title" className="mt-2 text-2xl font-semibold tracking-tight">{product.nombre}</h2>
-            <p className="mt-3 text-xl font-semibold">{formatPrice(product.precio)}</p>
+            <div className="mt-3 flex items-baseline gap-2"><p className="text-xl font-semibold">{formatPrice(getEffectivePrice(product))}</p>{offerPrice && <span className="text-sm text-gray-400 line-through">{formatPrice(product.precio)}</span>}</div>
             <p className="mt-4 whitespace-pre-line text-sm leading-relaxed text-gray-600">{product.descripcion || 'Sin descripción disponible.'}</p>
             {Object.keys(attributes).length > 0 && <div className="mt-5 space-y-3"><h3 className="text-sm font-semibold">Detalles y opciones</h3>{Object.entries(attributes).map(([key, value]) => {
               const values = Array.isArray(value) ? value : [value];

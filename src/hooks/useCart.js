@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { getEffectivePrice } from '../utils/format.js';
 
 const STORAGE_KEY = 'cjc_catalog_cart_v1';
 
@@ -23,6 +24,7 @@ function readStoredCart() {
         id: item.id,
         nombre: item.nombre,
         precio: Number(item.precio) || 0,
+        precio_original: Number(item.precio_original) || Number(item.precio) || 0,
         imagen_url: typeof item.imagen_url === 'string' ? item.imagen_url : '',
         categoria: typeof item.categoria === 'string' ? item.categoria : '',
         opciones: item.opciones && typeof item.opciones === 'object' ? item.opciones : {},
@@ -58,7 +60,8 @@ export function useCart() {
           {
             id: product.id,
             nombre: product.nombre,
-            precio: Number(product.precio) || 0,
+            precio: getEffectivePrice(product),
+            precio_original: Number(product.precio) || 0,
             imagen_url: product.imagen_url || '',
             categoria: product.categoria || '',
             opciones,

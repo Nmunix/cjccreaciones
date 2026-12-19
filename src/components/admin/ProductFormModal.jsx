@@ -18,6 +18,7 @@ export default function ProductFormModal({
   const [precio, setPrecio] = useState(
     initialProduct?.precio !== undefined ? String(initialProduct.precio) : ''
   );
+  const [precioOferta, setPrecioOferta] = useState(initialProduct?.precio_oferta == null ? '' : String(initialProduct.precio_oferta));
   const [categoria, setCategoria] = useState(initialProduct?.categoria ?? '');
   const [imagenUrl, setImagenUrl] = useState(initialProduct?.imagen_url ?? '');
   const [descripcion, setDescripcion] = useState(initialProduct?.descripcion ?? '');
@@ -84,6 +85,7 @@ export default function ProductFormModal({
     const result = await onSave({
       nombre,
       precio,
+      precio_oferta: precioOferta,
       categoria,
       imagen_url: imagenUrl,
       descripcion,
@@ -225,6 +227,11 @@ export default function ProductFormModal({
                 className="w-full"
               />
             </div>
+          </div>
+
+          <div>
+            <label htmlFor="prod-offer-price" className="mb-1.5 block text-xs font-medium text-gray-700">Precio de oferta ({STORE_CONFIG.currencySymbol}, opcional)</label>
+            <input id="prod-offer-price" type="number" min="0" step="0.01" value={precioOferta} onChange={(event) => setPrecioOferta(event.target.value)} placeholder="Dejar vacío si no aplica" className="w-full rounded-lg border border-gray-200 bg-[#F9FAFB] px-3.5 py-2.5 text-sm text-[#111827] tabular-nums placeholder:text-gray-400 focus:border-brand-lavender focus:bg-white focus:outline-none" />
           </div>
 
           <div>
