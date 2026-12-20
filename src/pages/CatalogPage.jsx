@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { Link } from 'react-router';
 import CategoryCard from '../components/CategoryCard.jsx';
-import HeroCarousel from '../components/HeroCarousel.jsx';
+import HeroCarousel, { HeroCarouselSkeleton } from '../components/HeroCarousel.jsx';
 import PromotionsSection from '../components/PromotionsSection.jsx';
 import { STORE_CONFIG } from '../config/store.js';
 import { useCatalog } from '../context/CatalogContext.jsx';
@@ -34,7 +34,11 @@ export default function CatalogPage({ onAddToCart }) {
 
   return (
     <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
-      {!isLoading && !servicesLoading && <HeroCarousel slides={slides} />}
+      {isLoading || servicesLoading ? (
+        <HeroCarouselSkeleton />
+      ) : (
+        slides.length > 0 && <HeroCarousel slides={slides} />
+      )}
       <section aria-labelledby="categories-heading" className="mt-8">
         <div className="mb-6 flex items-end justify-between gap-4">
           <div><p className="text-xs font-medium uppercase tracking-[0.14em] text-gray-400">Encuentra lo que buscas</p><h1 id="categories-heading" className="mt-1 text-2xl font-semibold tracking-tight text-[#111827] sm:text-3xl">Comprar por categoría</h1></div>

@@ -94,6 +94,7 @@ export default function HeroCarousel({ slides = [] }) {
                 alt={slide.nombre}
                 loading={index === 0 ? 'eager' : 'lazy'}
                 fetchPriority={index === 0 ? 'high' : 'auto'}
+                width={1000}
                 iconClassName="h-10 w-10"
                 className="transition-transform duration-700 ease-out hover:scale-[1.03]"
               />
@@ -192,8 +193,10 @@ export default function HeroCarousel({ slides = [] }) {
                   aria-selected={isActive}
                   aria-label={`Ver ${slide.type === 'servicio' ? 'servicio' : 'producto'}: ${slide.nombre}`}
                   onClick={() => setActiveIndex(index)}
-                  className={`h-2 rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-lavender focus-visible:ring-offset-2 ${isActive ? 'w-7 bg-brand-lavender' : 'w-2 bg-gray-200 hover:bg-gray-300'}`}
-                />
+                  className="group inline-flex h-8 w-8 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-lavender focus-visible:ring-offset-2"
+                >
+                  <span className={`block rounded-full transition-all ${isActive ? 'h-2 w-7 bg-brand-lavender' : 'h-2 w-2 bg-gray-200 group-hover:bg-gray-300'}`} />
+                </button>
               );
             })}
           </div>
@@ -202,6 +205,45 @@ export default function HeroCarousel({ slides = [] }) {
           </button>
         </div>
       )}
+    </section>
+  );
+}
+
+/**
+ * Placeholder that reserves exactly the same vertical space as the real
+ * HeroCarousel (image column + text column + pagination row) so swapping it
+ * for the loaded carousel does not shift content (prevents CLS).
+ */
+export function HeroCarouselSkeleton() {
+  return (
+    <section aria-hidden="true" className="relative mb-10 sm:mb-14">
+      <div className="relative overflow-hidden rounded-2xl border border-brand-lavender-border bg-brand-lavender-soft">
+        <div className="grid grid-cols-1 md:grid-cols-2">
+          <div className="order-1 block aspect-[4/3] w-full animate-pulse bg-gray-100 md:order-2 md:aspect-auto md:h-[400px] lg:h-[440px]" />
+          <div className="order-2 flex flex-col justify-center p-6 sm:p-8 md:order-1 md:py-10 lg:py-14">
+            <div className="mb-3 h-6 w-40 animate-pulse rounded-full bg-gray-200" />
+            <div className="h-7 w-3/4 animate-pulse rounded bg-gray-200 sm:h-8 lg:h-9" />
+            <div className="mt-3 h-4 w-full animate-pulse rounded bg-gray-200" />
+            <div className="mt-2 h-4 w-5/6 animate-pulse rounded bg-gray-200" />
+            <div className="mt-4 h-7 w-28 animate-pulse rounded bg-gray-200" />
+            <div className="mt-6 flex flex-wrap gap-3">
+              <div className="h-10 w-36 animate-pulse rounded-lg bg-gray-200" />
+              <div className="h-10 w-44 animate-pulse rounded-lg bg-gray-200" />
+            </div>
+          </div>
+        </div>
+      </div>
+      <div className="mt-4 flex items-center justify-center gap-1.5" aria-hidden="true">
+        <span className="inline-flex h-8 w-8 items-center justify-center">
+          <span className="block h-2 w-7 animate-pulse rounded-full bg-gray-200" />
+        </span>
+        <span className="inline-flex h-8 w-8 items-center justify-center">
+          <span className="block h-2 w-2 animate-pulse rounded-full bg-gray-200" />
+        </span>
+        <span className="inline-flex h-8 w-8 items-center justify-center">
+          <span className="block h-2 w-2 animate-pulse rounded-full bg-gray-200" />
+        </span>
+      </div>
     </section>
   );
 }
