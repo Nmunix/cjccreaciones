@@ -87,12 +87,12 @@ export default function CategoriesManager({
             disabled={isReadOnly || isCreating}
             onChange={(event) => setNewName(event.target.value)}
             placeholder="Nueva categoría (ej. Personalizados, Hogar...)"
-            className="w-full rounded-lg border border-gray-200 bg-[#F9FAFB] px-3.5 py-2.5 text-sm text-[#111827] placeholder:text-gray-400 focus:border-brand-lavender focus:bg-white focus:outline-none disabled:opacity-60"
+            className="w-full rounded-lg border border-gray-200 bg-[#F9FAFB] px-3.5 py-2.5 text-sm text-[#111827] placeholder:text-gray-500 focus:border-brand-lavender focus:bg-white focus:outline-none disabled:opacity-60"
           />
         </div>
         <div className="flex-1">
           <label htmlFor="new-category-image" className="sr-only">URL de imagen de categoría</label>
-          <input id="new-category-image" type="url" value={newImageUrl} disabled={isReadOnly || isCreating} onChange={(event) => setNewImageUrl(event.target.value)} placeholder="URL de imagen (opcional)" className="w-full rounded-lg border border-gray-200 bg-[#F9FAFB] px-3.5 py-2.5 text-sm text-[#111827] placeholder:text-gray-400 focus:border-brand-lavender focus:bg-white focus:outline-none disabled:opacity-60" />
+          <input id="new-category-image" type="url" value={newImageUrl} disabled={isReadOnly || isCreating} onChange={(event) => setNewImageUrl(event.target.value)} placeholder="URL de imagen (opcional)" className="w-full rounded-lg border border-gray-200 bg-[#F9FAFB] px-3.5 py-2.5 text-sm text-[#111827] placeholder:text-gray-500 focus:border-brand-lavender focus:bg-white focus:outline-none disabled:opacity-60" />
         </div>
         <button
           type="submit"
@@ -168,7 +168,7 @@ export default function CategoriesManager({
                     <p className="truncate text-sm font-medium text-[#111827]">
                       {category.nombre}
                     </p>
-                    <p className="text-xs text-gray-400 tabular-nums">
+                    <p className="text-xs text-gray-500 tabular-nums">
                       {linkedCount === 1 ? '1 producto' : `${linkedCount} productos`}
                     </p>
                   </div>

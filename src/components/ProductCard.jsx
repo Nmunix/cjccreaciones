@@ -50,7 +50,7 @@ export default function ProductCard({ product, onQuickAdd, onProductSelect, isLc
       >
         <ProductImage
           src={product.imagen_url}
-          alt={product.nombre}
+          alt=""
           width={480}
           loading={isLcpCandidate ? 'eager' : 'lazy'}
           fetchPriority={isLcpCandidate ? 'high' : 'auto'}
@@ -61,7 +61,7 @@ export default function ProductCard({ product, onQuickAdd, onProductSelect, isLc
 
       <div className="mt-3 flex flex-1 flex-col">
         {product.categoria && (
-          <span className="mb-1 text-[11px] font-medium tracking-wider text-gray-400 uppercase">
+          <span className="mb-1 text-[11px] font-medium tracking-wider text-gray-500 uppercase">
             {product.categoria}
           </span>
         )}
@@ -77,7 +77,7 @@ export default function ProductCard({ product, onQuickAdd, onProductSelect, isLc
 
         <div className="mt-1.5 flex flex-wrap items-baseline gap-2 tabular-nums">
           <span className="text-sm font-semibold text-[#111827]">{formatPrice(getEffectivePrice(product))}</span>
-          {offerPrice && <span className="text-xs text-gray-400 line-through">{formatPrice(product.precio)}</span>}
+          {offerPrice && <span className="text-xs text-gray-500 line-through">{formatPrice(product.precio)}</span>}
         </div>
 
         <div className="mt-auto flex flex-col items-stretch gap-2 pt-3">

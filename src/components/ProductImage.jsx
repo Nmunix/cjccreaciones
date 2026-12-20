@@ -42,7 +42,7 @@ export default function ProductImage({
   if (showFallback) {
     return (
       <div
-        className={`flex h-full w-full items-center justify-center bg-[#F9FAFB] text-gray-300 ${className}`}
+        className={`flex h-full w-full items-center justify-center bg-[#F9FAFB] text-gray-500 ${className}`}
         role="img"
         aria-label={alt || 'Imagen no disponible'}
       >

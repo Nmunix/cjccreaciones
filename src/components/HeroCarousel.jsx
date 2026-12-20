@@ -91,7 +91,7 @@ export default function HeroCarousel({ slides = [] }) {
             const image = (
               <ProductImage
                 src={slide.imagen_url}
-                alt={slide.nombre}
+                alt=""
                 loading={index === 0 ? 'eager' : 'lazy'}
                 fetchPriority={index === 0 ? 'high' : 'auto'}
                 width={1000}
@@ -133,7 +133,7 @@ export default function HeroCarousel({ slides = [] }) {
 
                   <div className="mt-4 flex flex-wrap items-baseline gap-2 tabular-nums">
                     <p className="text-xl font-semibold text-[#111827] sm:text-2xl">{isService && slide.precio == null ? 'Consultar precio' : formatPrice(isService ? slide.precio : getEffectivePrice(slide))}</p>
-                    {offerPrice && <span className="text-sm text-gray-400 line-through">{formatPrice(slide.precio)}</span>}
+                    {offerPrice && <span className="text-sm text-gray-500 line-through">{formatPrice(slide.precio)}</span>}
                   </div>
 
                   <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -182,7 +182,7 @@ export default function HeroCarousel({ slides = [] }) {
           <button type="button" onClick={goPrev} aria-label="Anterior" className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 transition-colors hover:border-brand-lavender hover:text-[#111827] md:hidden">
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           </button>
-          <div className="flex items-center gap-1.5" role="tablist" aria-label="Elegir destacado">
+          <div className="flex items-center gap-2" role="tablist" aria-label="Elegir destacado">
             {slides.map((slide, index) => {
               const isActive = index === safeIndex;
               return (

@@ -154,7 +154,7 @@ export default function ProductFormModal({
                 value={imagenUrl}
                 onChange={(event) => setImagenUrl(event.target.value)}
                 placeholder="https://.../imagen.jpg"
-                className="w-full rounded-lg border border-gray-200 bg-[#F9FAFB] px-3 py-2 text-sm text-[#111827] placeholder:text-gray-400 focus:border-brand-lavender focus:bg-white focus:outline-none"
+                className="w-full rounded-lg border border-gray-200 bg-[#F9FAFB] px-3 py-2 text-sm text-[#111827] placeholder:text-gray-500 focus:border-brand-lavender focus:bg-white focus:outline-none"
               />
               <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-[#111827] transition-colors hover:border-brand-lavender hover:bg-brand-lavender-soft">
                 <Upload className="h-3.5 w-3.5" aria-hidden="true" />
@@ -184,7 +184,7 @@ export default function ProductFormModal({
               value={nombre}
               onChange={(event) => setNombre(event.target.value)}
               placeholder="Ej. Taza de Cerámica Mate"
-              className="w-full rounded-lg border border-gray-200 bg-[#F9FAFB] px-3.5 py-2.5 text-sm text-[#111827] placeholder:text-gray-400 focus:border-brand-lavender focus:bg-white focus:outline-none"
+              className="w-full rounded-lg border border-gray-200 bg-[#F9FAFB] px-3.5 py-2.5 text-sm text-[#111827] placeholder:text-gray-500 focus:border-brand-lavender focus:bg-white focus:outline-none"
             />
           </div>
 
@@ -205,7 +205,7 @@ export default function ProductFormModal({
                 value={precio}
                 onChange={(event) => setPrecio(event.target.value)}
                 placeholder="1200.00"
-                className="w-full rounded-lg border border-gray-200 bg-[#F9FAFB] px-3.5 py-2.5 text-sm text-[#111827] tabular-nums placeholder:text-gray-400 focus:border-brand-lavender focus:bg-white focus:outline-none"
+                className="w-full rounded-lg border border-gray-200 bg-[#F9FAFB] px-3.5 py-2.5 text-sm text-[#111827] tabular-nums placeholder:text-gray-500 focus:border-brand-lavender focus:bg-white focus:outline-none"
               />
             </div>
 
@@ -232,7 +232,7 @@ export default function ProductFormModal({
 
           <div>
             <label htmlFor="prod-offer-price" className="mb-1.5 block text-xs font-medium text-gray-700">Precio de oferta ({STORE_CONFIG.currencySymbol}, opcional)</label>
-            <input id="prod-offer-price" type="number" min="0" step="0.01" value={precioOferta} onChange={(event) => setPrecioOferta(event.target.value)} placeholder="Dejar vacío si no aplica" className="w-full rounded-lg border border-gray-200 bg-[#F9FAFB] px-3.5 py-2.5 text-sm text-[#111827] tabular-nums placeholder:text-gray-400 focus:border-brand-lavender focus:bg-white focus:outline-none" />
+            <input id="prod-offer-price" type="number" min="0" step="0.01" value={precioOferta} onChange={(event) => setPrecioOferta(event.target.value)} placeholder="Dejar vacío si no aplica" className="w-full rounded-lg border border-gray-200 bg-[#F9FAFB] px-3.5 py-2.5 text-sm text-[#111827] tabular-nums placeholder:text-gray-500 focus:border-brand-lavender focus:bg-white focus:outline-none" />
           </div>
 
           <div>
@@ -248,14 +248,14 @@ export default function ProductFormModal({
               value={descripcion}
               onChange={(event) => setDescripcion(event.target.value)}
               placeholder="Describe materiales, medidas, detalles y cuidados..."
-              className="w-full resize-y rounded-lg border border-gray-200 bg-[#F9FAFB] px-3.5 py-2.5 text-sm text-[#111827] placeholder:text-gray-400 focus:border-brand-lavender focus:bg-white focus:outline-none"
+              className="w-full resize-y rounded-lg border border-gray-200 bg-[#F9FAFB] px-3.5 py-2.5 text-sm text-[#111827] placeholder:text-gray-500 focus:border-brand-lavender focus:bg-white focus:outline-none"
             />
           </div>
 
           <div>
             <label htmlFor="prod-attributes" className="mb-1.5 block text-xs font-medium text-gray-700">Atributos y opciones (JSON)</label>
-            <textarea id="prod-attributes" rows={3} value={atributosJson} onChange={(event) => setAtributosJson(event.target.value)} placeholder={'{"color":"Negro","size":["A5","A4"]}'} className="w-full resize-y rounded-lg border border-gray-200 bg-[#F9FAFB] px-3.5 py-2.5 font-mono text-xs text-[#111827] placeholder:text-gray-400 focus:border-brand-lavender focus:bg-white focus:outline-none" />
-            <p className="mt-1 text-[11px] text-gray-400">Los valores en arreglos se mostrarán como opciones seleccionables.</p>
+            <textarea id="prod-attributes" rows={3} value={atributosJson} onChange={(event) => setAtributosJson(event.target.value)} placeholder={'{"color":"Negro","size":["A5","A4"]}'} className="w-full resize-y rounded-lg border border-gray-200 bg-[#F9FAFB] px-3.5 py-2.5 font-mono text-xs text-[#111827] placeholder:text-gray-500 focus:border-brand-lavender focus:bg-white focus:outline-none" />
+            <p className="mt-1 text-[11px] text-gray-500">Los valores en arreglos se mostrarán como opciones seleccionables.</p>
           </div>
 
           <label
@@ -276,7 +276,7 @@ export default function ProductFormModal({
               <span className="inline-flex items-center gap-1.5 text-sm font-medium text-[#111827]">
                 <Star
                   className={`h-3.5 w-3.5 ${
-                    destacado ? 'fill-brand-lavender text-brand-lavender' : 'text-gray-400'
+                    destacado ? 'fill-brand-lavender text-brand-lavender' : 'text-gray-500'
                   }`}
                   aria-hidden="true"
                 />

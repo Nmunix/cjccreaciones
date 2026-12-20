@@ -124,14 +124,14 @@ export default function CartDrawer({
                           type="button"
                           onClick={() => onRemoveItem(item.cartKey ?? item.id)}
                           aria-label={`Eliminar ${item.nombre} del carrito`}
-                          className="shrink-0 rounded-md p-1 text-gray-400 transition-colors hover:bg-gray-100 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-lavender"
+                          className="shrink-0 rounded-md p-1 text-gray-500 transition-colors hover:bg-gray-100 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-lavender"
                         >
                           <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                         </button>
                       </div>
 
                       {item.opciones && Object.keys(item.opciones).length > 0 && <p className="mt-1 text-xs text-gray-500">{Object.entries(item.opciones).map(([key, value]) => `${key}: ${value}`).join(' · ')}</p>}
-                      <div className="mt-1 flex items-baseline gap-1.5 text-xs tabular-nums"><p className="text-gray-500">{formatPrice(item.precio)} c/u</p>{item.precio_original > item.precio && <span className="text-[10px] text-gray-400 line-through">{formatPrice(item.precio_original)}</span>}</div>
+                      <div className="mt-1 flex items-baseline gap-1.5 text-xs tabular-nums"><p className="text-gray-500">{formatPrice(item.precio)} c/u</p>{item.precio_original > item.precio && <span className="text-[10px] text-gray-500 line-through">{formatPrice(item.precio_original)}</span>}</div>
 
                       <div className="mt-auto flex items-center justify-between pt-3">
                         <div className="inline-flex items-center rounded-md border border-gray-200 bg-white">

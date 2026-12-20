@@ -92,8 +92,8 @@ export default function ServicesManager({
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative w-full sm:max-w-sm">
-          <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-gray-400" aria-hidden="true" />
-          <input type="search" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Buscar servicio..." aria-label="Buscar servicios" className="w-full rounded-lg border border-gray-200 bg-[#F9FAFB] py-2.5 pr-4 pl-10 text-sm text-[#111827] placeholder:text-gray-400 focus:border-brand-lavender focus:bg-white focus:outline-none" />
+          <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-gray-500" aria-hidden="true" />
+          <input type="search" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Buscar servicio..." aria-label="Buscar servicios" className="w-full rounded-lg border border-gray-200 bg-[#F9FAFB] py-2.5 pr-4 pl-10 text-sm text-[#111827] placeholder:text-gray-500 focus:border-brand-lavender focus:bg-white focus:outline-none" />
         </div>
         <button type="button" disabled={isReadOnly} onClick={() => setEditingService(null)} className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#111827] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#1F2937] disabled:opacity-50">
           <Plus className="h-4 w-4" aria-hidden="true" />
@@ -147,7 +147,7 @@ export default function ServicesManager({
                           title="Mostrar este servicio en el carrusel principal"
                           className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 ${service.destacado ? 'border-brand-lavender bg-brand-lavender-soft text-brand-lavender-dark' : 'border-gray-200 bg-white text-gray-600 hover:border-brand-lavender hover:text-[#111827]'}`}
                         >
-                          <Star className={`h-3.5 w-3.5 ${service.destacado ? 'fill-brand-lavender text-brand-lavender' : 'text-gray-400'}`} aria-hidden="true" />
+                          <Star className={`h-3.5 w-3.5 ${service.destacado ? 'fill-brand-lavender text-brand-lavender' : 'text-gray-500'}`} aria-hidden="true" />
                           {service.destacado ? 'En hero' : 'Hero'}
                         </button>
                         <button type="button" disabled={isReadOnly || busy} onClick={() => toggleActive(service)} aria-label={`${service.activo === false ? 'Activar' : 'Desactivar'} ${service.nombre}`} title={service.activo === false ? 'Activar servicio' : 'Desactivar servicio'} className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 text-gray-600 disabled:opacity-50">{service.activo === false ? <Eye className="h-3.5 w-3.5"/> : <EyeOff className="h-3.5 w-3.5"/>}</button>

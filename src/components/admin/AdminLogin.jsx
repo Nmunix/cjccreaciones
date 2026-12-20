@@ -63,7 +63,7 @@ export default function AdminLogin() {
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               placeholder="admin@tutienda.com"
-              className="w-full rounded-lg border border-gray-200 bg-[#F9FAFB] px-3.5 py-2.5 text-sm text-[#111827] placeholder:text-gray-400 transition-colors focus:border-brand-lavender focus:bg-white focus:outline-none"
+              className="w-full rounded-lg border border-gray-200 bg-[#F9FAFB] px-3.5 py-2.5 text-sm text-[#111827] placeholder:text-gray-500 transition-colors focus:border-brand-lavender focus:bg-white focus:outline-none"
             />
           </div>
 
@@ -83,13 +83,13 @@ export default function AdminLogin() {
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 placeholder="••••••••"
-                className="w-full rounded-lg border border-gray-200 bg-[#F9FAFB] py-2.5 pr-10 pl-3.5 text-sm text-[#111827] placeholder:text-gray-400 transition-colors focus:border-brand-lavender focus:bg-white focus:outline-none"
+                className="w-full rounded-lg border border-gray-200 bg-[#F9FAFB] py-2.5 pr-10 pl-3.5 text-sm text-[#111827] placeholder:text-gray-500 transition-colors focus:border-brand-lavender focus:bg-white focus:outline-none"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((value) => !value)}
                 aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-1 text-gray-400 hover:text-[#111827]"
+                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-1 text-gray-500 hover:text-[#111827]"
               >
                 {showPassword ? (
                   <EyeOff className="h-4 w-4" aria-hidden="true" />

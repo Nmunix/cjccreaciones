@@ -25,9 +25,9 @@ export default function ProductDetailModal({ product, onClose, onAddToCart }) {
         <div className="grid min-w-0 md:grid-cols-2">
           <div className="relative aspect-square bg-[#F4F4F5] md:aspect-auto md:min-h-[420px]"><ProductImage src={product.imagen_url} alt={product.nombre} loading="eager" fetchPriority="high" />{offerPrice && <span className="absolute left-4 top-4 rounded-full bg-[#111827] px-3 py-1.5 text-xs font-semibold text-white">-{discountPercent}%</span>}</div>
           <div className="min-w-0 break-words p-5 sm:p-7">
-            {product.categoria && <p className="text-xs font-medium uppercase tracking-wider text-gray-400">{product.categoria}</p>}
+            {product.categoria && <p className="text-xs font-medium uppercase tracking-wider text-gray-500">{product.categoria}</p>}
             <h2 id="product-modal-title" className="mt-2 text-2xl font-semibold tracking-tight">{product.nombre}</h2>
-            <div className="mt-3 flex items-baseline gap-2"><p className="text-xl font-semibold">{formatPrice(getEffectivePrice(product))}</p>{offerPrice && <span className="text-sm text-gray-400 line-through">{formatPrice(product.precio)}</span>}</div>
+            <div className="mt-3 flex items-baseline gap-2"><p className="text-xl font-semibold">{formatPrice(getEffectivePrice(product))}</p>{offerPrice && <span className="text-sm text-gray-500 line-through">{formatPrice(product.precio)}</span>}</div>
             <p className="mt-4 whitespace-pre-line text-sm leading-relaxed text-gray-600">{product.descripcion || 'Sin descripción disponible.'}</p>
             {Object.keys(attributes).length > 0 && <div className="mt-5 space-y-3"><h3 className="text-sm font-semibold">Detalles y opciones</h3>{Object.entries(attributes).map(([key, value]) => {
               const values = Array.isArray(value) ? value : [value];
