@@ -15,6 +15,8 @@ import {
   getValidOffer,
   getDiscountPercent,
 } from '../utils/format.js';
+import { getVariantImage, collectVariantImages } from '../utils/variantImage.js';
+import { optimizeCloudinaryUrl } from '../utils/cloudinary.js';
 
 function ProductDetailSkeleton() {
   return (
@@ -36,10 +38,37 @@ function ProductDetailSkeleton() {
   );
 }
 
+function formatAttributeName(name) {
+  return String(name).replace(/[_-]+/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
 function ProductDetailContent({ product, onAddToCart, cartItems, onUpdateQuantity, onRemoveItem }) {
   const [quantity, setQuantity] = useState(1);
   const attributes = product.atributos && typeof product.atributos === 'object' ? product.atributos : {};
   const [options, setOptions] = useState(() => Object.fromEntries(Object.entries(attributes).map(([key, value]) => [key, String(Array.isArray(value) ? value[0] ?? '' : value ?? '')])));
+
+  const variantImages = collectVariantImages(product);
+  const effectiveImage = getVariantImage(product, options) || product.imagen_url;
+
+  // Atributos que tienen imágenes configuradas: se oculta su dropdown y se
+  // muestran miniaturas visuales como selector principal (estilo Amazon).
+  const imageAttributeKeys = Object.keys(attributes).filter((key) => {
+    const group = product.imagenes_atributos?.[key];
+    return group && typeof group === 'object' && Object.values(group).some((url) => Boolean(url));
+  });
+  const hasNonImageAttributes = Object.keys(attributes).some(
+    (key) => !imageAttributeKeys.includes(key),
+  );
+
+  useEffect(() => {
+    const urls = [product.imagen_url, ...variantImages.map((thumb) => thumb.url)];
+    urls.forEach((url) => {
+      if (!url) return;
+      const img = new Image();
+      img.src = optimizeCloudinaryUrl(url) || url;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [product.id]);
 
   useEffect(() => {
     document.title = `${product.nombre} — ${STORE_CONFIG.name}`;
@@ -53,14 +82,73 @@ function ProductDetailContent({ product, onAddToCart, cartItems, onUpdateQuantit
 
   return (
     <div className="grid min-w-0 grid-cols-1 items-start gap-8 md:grid-cols-2 lg:gap-14">
-      <div className="relative aspect-square w-full overflow-hidden rounded-2xl border border-gray-100 bg-[#F9FAFB]">
-        <ProductImage
-          src={product.imagen_url}
-          alt={product.nombre}
-          loading="eager"
-          iconClassName="h-12 w-12"
-        />
-        {offerPrice && <span className="absolute left-4 top-4 rounded-full bg-[#111827] px-3 py-1.5 text-xs font-semibold text-white">-{discountPercent}%</span>}
+      <div className="flex flex-col gap-3">
+        <div className="relative aspect-square w-full overflow-hidden rounded-2xl border border-gray-100 bg-[#F9FAFB]">
+          <ProductImage
+            src={effectiveImage}
+            alt={product.nombre}
+            loading="eager"
+            iconClassName="h-12 w-12"
+          />
+          {offerPrice && <span className="absolute left-4 top-4 rounded-full bg-[#111827] px-3 py-1.5 text-xs font-semibold text-white">-{discountPercent}%</span>}
+        </div>
+
+        {imageAttributeKeys.length > 0 && (
+          <div className="flex flex-col gap-3">
+            {imageAttributeKeys.map((attrKey) => {
+              const values = (Array.isArray(attributes[attrKey]) ? attributes[attrKey] : [attributes[attrKey]])
+                .map(String)
+                .filter((value) => value !== '');
+              const hasOwnImage = (value) => Boolean(product.imagenes_atributos?.[attrKey]?.[value]);
+              const allHaveImages = values.length > 0 && values.every((value) => hasOwnImage(value));
+              // Mostrar la portada (imagen_url) como miniatura solo si alguna
+              // opción no tiene foto propia (evita duplicar una miniatura sin opción).
+              const showCover = !allHaveImages;
+              const coverFallbackValue = values.find((value) => !hasOwnImage(value)) ?? null;
+              const activeValue = options[attrKey];
+              return (
+                <div key={attrKey}>
+                  <p className="mb-1.5 text-xs font-medium text-gray-700">
+                    {formatAttributeName(attrKey)}: <span className="text-[#111827]">{activeValue}</span>
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2" role="group" aria-label={`Seleccionar ${formatAttributeName(attrKey)}`}>
+                    {showCover && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (coverFallbackValue) setOptions((current) => ({ ...current, [attrKey]: coverFallbackValue }));
+                        }}
+                        title="Imagen principal"
+                        aria-label="Ver imagen principal del producto"
+                        aria-pressed={!hasOwnImage(activeValue)}
+                        className={`h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 transition-all ${!hasOwnImage(activeValue) ? 'border-[#111827] ring-2 ring-[#111827] ring-offset-2' : 'border-gray-200 hover:border-gray-400'}`}
+                      >
+                        <ProductImage src={product.imagen_url} alt="Imagen principal" iconClassName="h-5 w-5" />
+                      </button>
+                    )}
+                    {values.map((value) => {
+                      const url = getVariantImage(product, { [attrKey]: value });
+                      const isActive = options[attrKey] === value;
+                      return (
+                        <button
+                          key={`${attrKey}::${value}`}
+                          type="button"
+                          onClick={() => setOptions((current) => ({ ...current, [attrKey]: value }))}
+                          title={value}
+                          aria-label={`${formatAttributeName(attrKey)}: ${value}`}
+                          aria-pressed={isActive}
+                          className={`h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 transition-all ${isActive ? 'border-[#111827] ring-2 ring-[#111827] ring-offset-2' : 'border-gray-200 hover:border-gray-400'}`}
+                        >
+                          <ProductImage src={url} alt={value} iconClassName="h-5 w-5" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       <div className="min-w-0 break-words [overflow-wrap:anywhere] flex flex-col md:sticky md:top-24">
@@ -85,12 +173,13 @@ function ProductDetailContent({ product, onAddToCart, cartItems, onUpdateQuantit
           {product.descripcion?.trim() || 'Sin descripción disponible.'}
         </div>
 
-        {Object.keys(attributes).length > 0 && (
+        {hasNonImageAttributes && (
           <section aria-label="Atributos y opciones del producto" className="mt-5 space-y-3">
             <h2 className="text-sm font-semibold text-[#111827]">Detalles y opciones</h2>
             {Object.entries(attributes).map(([key, rawValue]) => {
+              if (imageAttributeKeys.includes(key)) return null;
               const values = Array.isArray(rawValue) ? rawValue : [rawValue];
-              const label = String(key).replace(/[_-]+/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+              const label = formatAttributeName(key);
               if (Array.isArray(rawValue) && values.length > 1) {
                 return <label key={key} className="block text-xs font-medium text-gray-600">{label}<SelectDropdown id={`product-option-${key}`} label={label} options={values.map((value) => ({ value: String(value), label: String(value) }))} value={options[key] ?? String(values[0])} onChange={(value) => setOptions((current) => ({ ...current, [key]: value }))} className="mt-1.5 w-full" /></label>;
               }

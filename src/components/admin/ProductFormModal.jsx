@@ -1,8 +1,30 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Star, Upload, X } from 'lucide-react';
 import { STORE_CONFIG } from '../../config/store.js';
 import ProductImage from '../ProductImage.jsx';
 import SelectDropdown from '../SelectDropdown.jsx';
+
+// Parsea el JSON de atributos en pares {key, value}. Devuelve null si el JSON
+// es inválido para que el llamador pueda conservar los últimos pares válidos
+// (evita que la sección de fotos por variante parpadee/desaparezca al editar).
+function parseAttributePairs(json) {
+  try {
+    const parsed = JSON.parse(json || '{}');
+    const pairs = [];
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      for (const [key, value] of Object.entries(parsed)) {
+        if (Array.isArray(value)) {
+          value.forEach((item) => pairs.push({ key, value: String(item) }));
+        } else if (value != null && value !== '') {
+          pairs.push({ key, value: String(value) });
+        }
+      }
+    }
+    return pairs;
+  } catch {
+    return null;
+  }
+}
 
 export default function ProductFormModal({
   initialProduct,
@@ -13,6 +35,11 @@ export default function ProductFormModal({
   onUploadImage,
 }) {
   const isEditing = Boolean(initialProduct);
+
+  // Referencia al contenedor con scroll (form) para preservar scrollTop durante
+  // la subida de imágenes y evitar que el navegador lo desplace automáticamente.
+  const scrollRef = useRef(null);
+  const savedScrollTop = useRef(0);
 
   const [nombre, setNombre] = useState(initialProduct?.nombre ?? '');
   const [precio, setPrecio] = useState(
@@ -28,6 +55,12 @@ export default function ProductFormModal({
   const [isSaving, setIsSaving] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [variantImages, setVariantImages] = useState(
+    initialProduct?.imagenes_atributos && typeof initialProduct.imagenes_atributos === 'object'
+      ? initialProduct.imagenes_atributos
+      : {},
+  );
+  const [uploadingKey, setUploadingKey] = useState(null);
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -49,6 +82,60 @@ export default function ProductFormModal({
     categoria && !categoryNames.includes(categoria)
       ? [categoria, ...categoryNames]
       : categoryNames;
+
+  const [attributePairs, setAttributePairs] = useState(
+    () => parseAttributePairs(atributosJson) ?? [],
+  );
+
+  useEffect(() => {
+    const next = parseAttributePairs(atributosJson);
+    // Si el JSON es inválido (se está editando), conserva los últimos pares
+    // válidos para que la sección de fotos por variante no desaparezca ni salte.
+    if (next !== null) setAttributePairs(next);
+  }, [atributosJson]);
+
+  // Restaura la posición de scroll del contenedor cuando cambia el estado de
+  // subida, de modo que abrir el selector de archivos o actualizar `uploading`
+  // no desplace el modal automáticamente.
+  useLayoutEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = savedScrollTop.current;
+    }
+  }, [uploadingKey, isUploading]);
+
+  async function handleVariantFileChange(event, key, value) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    const uploadKey = `${key}::${value}`;
+    setErrorMessage('');
+    setUploadingKey(uploadKey);
+    const result = await onUploadImage(file);
+    setUploadingKey(null);
+
+    if (result.error) {
+      setErrorMessage(result.error);
+    } else if (result.url) {
+      setVariantImages((prev) => ({
+        ...prev,
+        [key]: { ...(prev[key] || {}), [value]: result.url },
+      }));
+    }
+  }
+
+  function handleRemoveVariantImage(key, value) {
+    setVariantImages((prev) => {
+      const next = { ...prev };
+      if (next[key]) {
+        const values = { ...next[key] };
+        delete values[value];
+        if (Object.keys(values).length === 0) delete next[key];
+        else next[key] = values;
+      }
+      return next;
+    });
+  }
 
   async function handleFileChange(event) {
     const file = event.target.files?.[0];
@@ -82,6 +169,14 @@ export default function ProductFormModal({
       return;
     }
 
+    const imagenes_atributos = {};
+    for (const { key, value } of attributePairs) {
+      const url = variantImages[key]?.[value];
+      if (url) {
+        (imagenes_atributos[key] ||= {})[value] = url;
+      }
+    }
+
     const result = await onSave({
       nombre,
       precio,
@@ -90,6 +185,7 @@ export default function ProductFormModal({
       imagen_url: imagenUrl,
       descripcion,
       atributos,
+      imagenes_atributos,
       destacado,
       activo: initialProduct?.activo !== false,
     });
@@ -135,7 +231,7 @@ export default function ProductFormModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex-1 space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
+        <form ref={scrollRef} onSubmit={handleSubmit} className="flex-1 space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
           <div className="flex flex-col gap-4 sm:flex-row">
             <div className="h-32 w-28 shrink-0 overflow-hidden rounded-xl border border-gray-200 bg-[#F9FAFB]">
               <ProductImage src={imagenUrl} alt={nombre || 'Vista previa'} iconClassName="h-6 w-6" />
@@ -146,7 +242,7 @@ export default function ProductFormModal({
                 htmlFor="prod-image"
                 className="block text-xs font-medium text-gray-700"
               >
-                Imagen del producto (URL o subir a Cloudinary)
+                Imagen principal (portada)
               </label>
               <input
                 id="prod-image"
@@ -156,17 +252,26 @@ export default function ProductFormModal({
                 placeholder="https://.../imagen.jpg"
                 className="w-full rounded-lg border border-gray-200 bg-[#F9FAFB] px-3 py-2 text-sm text-[#111827] placeholder:text-gray-500 focus:border-brand-lavender focus:bg-white focus:outline-none"
               />
-              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-[#111827] transition-colors hover:border-brand-lavender hover:bg-brand-lavender-soft">
+              <button
+                type="button"
+                onClick={() => {
+                  if (scrollRef.current) savedScrollTop.current = scrollRef.current.scrollTop;
+                  document.getElementById('main-product-image-input')?.click();
+                }}
+                disabled={isUploading || isSaving}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-[#111827] transition-colors hover:border-brand-lavender hover:bg-brand-lavender-soft disabled:cursor-not-allowed disabled:opacity-60"
+              >
                 <Upload className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{isUploading ? 'Subiendo imagen...' : 'Subir imagen'}</span>
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp,image/gif"
-                  disabled={isUploading || isSaving}
-                  onChange={handleFileChange}
-                  className="sr-only"
-                />
-              </label>
+              </button>
+              <input
+                id="main-product-image-input"
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                onChange={handleFileChange}
+                className="hidden"
+              />
+              <p className="text-[11px] text-gray-500">Esta es la foto de portada y respaldo. Al elegir una variante con su propia foto, la imagen principal se reemplaza automáticamente.</p>
             </div>
           </div>
 
@@ -257,6 +362,65 @@ export default function ProductFormModal({
             <textarea id="prod-attributes" rows={3} value={atributosJson} onChange={(event) => setAtributosJson(event.target.value)} placeholder={'{"color":"Negro","size":["A5","A4"]}'} className="w-full resize-y rounded-lg border border-gray-200 bg-[#F9FAFB] px-3.5 py-2.5 font-mono text-xs text-[#111827] placeholder:text-gray-500 focus:border-brand-lavender focus:bg-white focus:outline-none" />
             <p className="mt-1 text-[11px] text-gray-500">Los valores en arreglos se mostrarán como opciones seleccionables.</p>
           </div>
+
+          {attributePairs.length > 0 && (
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-gray-700">Imágenes por variante (reemplazan la portada al elegirla)</label>
+              <div className="space-y-3 rounded-xl border border-gray-200 bg-[#F9FAFB] p-3">
+                {attributePairs.map(({ key, value }, i) => {
+                  const url = variantImages[key]?.[value];
+                  const isUploading = uploadingKey === `${key}::${value}`;
+                  const fileInputId = `variant-file-${i}`;
+                  return (
+                    <div key={`${key}::${value}`} className="flex items-center gap-3">
+                      <div className="h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-gray-200 bg-white">
+                        <ProductImage src={url || ''} alt={`${key}: ${value}`} iconClassName="h-5 w-5" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-medium text-[#111827]">
+                          <span className="text-gray-500">{key}:</span> {value}
+                        </p>
+                        <div className="mt-1 flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (scrollRef.current) savedScrollTop.current = scrollRef.current.scrollTop;
+                              document.getElementById(fileInputId)?.click();
+                            }}
+                            disabled={isUploading || isSaving}
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-xs font-medium text-[#111827] transition-colors hover:border-brand-lavender hover:bg-brand-lavender-soft disabled:cursor-not-allowed disabled:opacity-60"
+                          >
+                            <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>{isUploading ? 'Subiendo…' : url ? 'Cambiar foto' : 'Subir foto'}</span>
+                          </button>
+                          <input
+                            id={fileInputId}
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp,image/gif"
+                            onChange={(event) => handleVariantFileChange(event, key, value)}
+                            className="hidden"
+                          />
+                          {url && (
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveVariantImage(key, value)}
+                              disabled={isUploading || isSaving}
+                              className="inline-flex items-center rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-xs font-medium text-red-600 transition-colors hover:bg-red-50 disabled:opacity-60"
+                            >
+                              Quitar
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <p className="mt-1 text-[11px] text-gray-500">
+                Sube una foto distinta para cada variante (ej. cada color). Al seleccionar esa variante en la tienda, la imagen principal se reemplaza por la de la variante; si no subes ninguna, se mantiene la imagen principal.
+              </p>
+            </div>
+          )}
 
           <label
             className={`flex items-start gap-3 rounded-xl border p-3.5 transition-colors ${
