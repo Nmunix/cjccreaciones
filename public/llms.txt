@@ -1,0 +1,19 @@
+# CJC Creaciones — Catálogo
+
+> Catálogo de productos y servicios de CJC Creaciones. Los usuarios exploran las piezas destacadas y realizan su pedido directamente por WhatsApp. Sitio web de una sola página (SPA) construido con React, Vite y Supabase; todas las rutas son navegables mediante enlaces directos.
+
+## Secciones principales
+- Inicio y productos destacados (carrusel): https://store.cjccreaciones.workers.dev/
+- Buscar productos: https://store.cjccreaciones.workers.dev/buscar
+- Ofertas: https://store.cjccreaciones.workers.dev/ofertas
+- Categorías: https://store.cjccreaciones.workers.dev/categoria/:slug
+- Promociones: https://store.cjccreaciones.workers.dev/promocion/:slug
+- Panel de administración: https://store.cjccreaciones.workers.dev/admin
+
+## Cómo pedir
+- Cada producto y servicio incluye un enlace directo a WhatsApp con el mensaje precargado; no hay carrito de pago en línea.
+
+## Tecnología
+- Frontend: React 19 + Vite + Tailwind CSS.
+- Datos: Supabase (productos y servicios). Imágenes servidas desde Cloudinary.
+- Despliegue: Cloudflare Workers; estáticos en /public.

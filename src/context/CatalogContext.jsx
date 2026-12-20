@@ -1087,7 +1087,7 @@ export function CatalogProvider({ children }) {
       };
     }
 
-    const endpoint = `https://cloudinary.com{CLOUDINARY_CLOUD_NAME}/image/upload`;
+    const endpoint = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`;
     const formData = new FormData();
     formData.append("file", file);
     formData.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
