@@ -8,9 +8,9 @@ export default function CategoryCard({ category }) {
     <Link to={`/categoria/${slug}`} className="group overflow-hidden rounded-2xl border border-gray-100 bg-white transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-lavender">
       <div className="aspect-[4/3] overflow-hidden bg-[#F4F4F5]">
         {category.imagen_url ? (
-          <ProductImage src={category.imagen_url} alt={category.nombre} loading="lazy" width={640} className="transition-transform duration-500 group-hover:scale-[1.03]" />
+          <ProductImage src={category.imagen_url} alt="" loading="lazy" width={640} className="transition-transform duration-500 group-hover:scale-[1.03]" />
         ) : (
-          <div className="flex h-full items-center justify-center text-gray-300"><Layers3 className="h-12 w-12" strokeWidth={1.25} /></div>
+          <div className="flex h-full items-center justify-center text-gray-500"><Layers3 className="h-12 w-12" strokeWidth={1.25} /></div>
         )}
       </div>
       <div className="flex items-center justify-between gap-3 px-4 py-4">

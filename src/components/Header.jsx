@@ -25,7 +25,7 @@ export default function Header({ totalItems, onOpenCart, onLogoClick, onSearch }
     return (
       <form onSubmit={submitSearch} role="search" className={`relative mx-auto flex min-w-0 max-w-2xl flex-1 ${className}`}>
         <label htmlFor={inputId} className="sr-only">Buscar productos en toda la tienda</label>
-        <input ref={inputRef} id={inputId} type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar productos…" className="w-full rounded-full border border-gray-200 bg-[#F9FAFB] py-2 pl-4 pr-11 text-sm text-[#111827] placeholder:text-gray-400 outline-none transition focus:border-gray-400 focus:bg-white" />
+        <input ref={inputRef} id={inputId} type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar productos…" className="w-full rounded-full border border-gray-200 bg-[#F9FAFB] py-2 pl-4 pr-11 text-sm text-[#111827] placeholder:text-gray-500 outline-none transition focus:border-gray-400 focus:bg-white" />
         <button type="submit" aria-label="Buscar" className="absolute inset-y-0 right-1 my-1 inline-flex w-9 items-center justify-center rounded-full bg-[#111827] text-white hover:bg-[#1F2937]"><Search className="h-4 w-4" /></button>
       </form>
     );

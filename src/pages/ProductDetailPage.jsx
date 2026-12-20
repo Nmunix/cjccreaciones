@@ -65,7 +65,7 @@ function ProductDetailContent({ product, onAddToCart, cartItems, onUpdateQuantit
 
       <div className="min-w-0 break-words [overflow-wrap:anywhere] flex flex-col md:sticky md:top-24">
         {product.categoria && (
-          <span className="mb-2 text-xs font-medium tracking-wider text-gray-400 uppercase">
+          <span className="mb-2 text-xs font-medium tracking-wider text-gray-500 uppercase">
             {product.categoria}
           </span>
         )}
@@ -76,7 +76,7 @@ function ProductDetailContent({ product, onAddToCart, cartItems, onUpdateQuantit
 
         <div className="mt-4 flex items-baseline gap-2 tabular-nums">
           <p className="text-2xl font-semibold text-[#111827]">{formatPrice(getEffectivePrice(product))}</p>
-          {offerPrice && <span className="text-sm text-gray-400 line-through">{formatPrice(product.precio)}</span>}
+          {offerPrice && <span className="text-sm text-gray-500 line-through">{formatPrice(product.precio)}</span>}
         </div>
 
         <div className="my-6 h-px bg-gray-100" />

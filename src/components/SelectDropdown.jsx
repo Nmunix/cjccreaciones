@@ -138,7 +138,7 @@ export default function SelectDropdown({
       >
         <span className="truncate">{options[selectedIndex]?.label ?? label}</span>
         <ChevronDown
-          className={`ml-3 h-4 w-4 shrink-0 text-gray-400 transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}`}
+          className={`ml-3 h-4 w-4 shrink-0 text-gray-500 transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}`}
           strokeWidth={1.75}
           aria-hidden="true"
         />

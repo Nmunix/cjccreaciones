@@ -442,7 +442,7 @@ export default function AdminPage() {
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="relative w-full sm:max-w-sm">
               <Search
-                className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-gray-400"
+                className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-gray-500"
                 aria-hidden="true"
               />
               <input
@@ -451,7 +451,7 @@ export default function AdminPage() {
                 onChange={(event) => setSearchQuery(event.target.value)}
                 placeholder="Buscar producto o categoría..."
                 aria-label="Buscar producto o categoría"
-                className="w-full rounded-lg border border-gray-200 bg-[#F9FAFB] py-2.5 pr-4 pl-10 text-sm text-[#111827] placeholder:text-gray-400 focus:border-brand-lavender focus:bg-white focus:outline-none"
+                className="w-full rounded-lg border border-gray-200 bg-[#F9FAFB] py-2.5 pr-4 pl-10 text-sm text-[#111827] placeholder:text-gray-500 focus:border-brand-lavender focus:bg-white focus:outline-none"
               />
             </div>
 
@@ -525,7 +525,7 @@ export default function AdminPage() {
                               {formatPrice(getEffectivePrice(product))}
                             </span>
                             {getValidOffer(product) && (
-                              <span className="text-gray-400 line-through">
+                              <span className="text-gray-500 line-through">
                                 {formatPrice(product.precio)}
                               </span>
                             )}
@@ -561,7 +561,7 @@ export default function AdminPage() {
                             className={`h-3.5 w-3.5 ${
                               product.destacado
                                 ? "fill-brand-lavender text-brand-lavender"
-                                : "text-gray-400"
+                                : "text-gray-500"
                             }`}
                             aria-hidden="true"
                           />

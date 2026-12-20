@@ -34,6 +34,39 @@ export default defineConfig({
         );
       },
     },
+    {
+      // Inline the (small) extracted CSS into the document head so there is no
+      // render-blocking stylesheet request. This removes the ~150 ms
+      // "render-blocking resources" cost reported by Lighthouse.
+      name: 'inline-critical-css',
+      apply: 'build',
+      enforce: 'post',
+      generateBundle(_output, bundle) {
+        const cssEntries = Object.entries(bundle).filter(
+          ([name, asset]) => name.endsWith('.css') && asset.type === 'asset',
+        );
+        if (cssEntries.length === 0) return;
+
+        const css = cssEntries
+          .map(([, asset]) => asset.source)
+          .join('\n');
+        const html = bundle['index.html'];
+        if (!html) return;
+
+        let htmlStr =
+          typeof html.source === 'string'
+            ? html.source
+            : html.source.toString();
+        htmlStr = htmlStr.replace(/<link[^>]*rel="stylesheet"[^>]*>/gi, '');
+        htmlStr = htmlStr.replace(
+          '</head>',
+          `<style data-inlined-css>${css}</style>\n  </head>`,
+        );
+        html.source = htmlStr;
+
+        for (const [name] of cssEntries) delete bundle[name];
+      },
+    },
   ],
   server: {
     allowedHosts: true,
@@ -44,7 +77,7 @@ export default defineConfig({
         // Split the giant single `vendor` chunk into stable, cacheable,
         // independently-downloadable vendor chunks. This improves HTTP/2
         // multiplexing, long-term caching (app code changes far more often
-        // than these libraries) and keeps each parsed chunk smaller.
+        // than libs) and keeps each parsed chunk smaller.
         manualChunks(id) {
           if (!id.includes('/node_modules/')) return undefined;
           if (id.includes('lucide-react')) return 'icons-vendor';

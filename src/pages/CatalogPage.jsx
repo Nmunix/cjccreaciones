@@ -41,7 +41,7 @@ export default function CatalogPage({ onAddToCart }) {
       )}
       <section aria-labelledby="categories-heading" className="mt-8">
         <div className="mb-6 flex items-end justify-between gap-4">
-          <div><p className="text-xs font-medium uppercase tracking-[0.14em] text-gray-400">Encuentra lo que buscas</p><h1 id="categories-heading" className="mt-1 text-2xl font-semibold tracking-tight text-[#111827] sm:text-3xl">Comprar por categoría</h1></div>
+          <div><p className="text-xs font-medium uppercase tracking-[0.14em] text-gray-500">Encuentra lo que buscas</p><h1 id="categories-heading" className="mt-1 text-2xl font-semibold tracking-tight text-[#111827] sm:text-3xl">Comprar por categoría</h1></div>
         </div>
         {isLoading ? (
           <div className="grid grid-cols-2 gap-4 md:grid-cols-4">{Array.from({ length: 4 }, (_, index) => <div key={index} className="aspect-[4/3] animate-pulse rounded-2xl bg-gray-100" />)}</div>

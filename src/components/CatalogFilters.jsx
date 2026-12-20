@@ -18,7 +18,7 @@ export default function CatalogFilters({
       <div className="flex w-full flex-col gap-3 sm:max-w-xl sm:flex-row">
         <div className="relative flex-1">
           <Search
-            className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-gray-400"
+            className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-gray-500"
             strokeWidth={1.75}
             aria-hidden="true"
           />
@@ -28,14 +28,14 @@ export default function CatalogFilters({
             onChange={(event) => onSearchChange(event.target.value)}
             placeholder="Buscar por nombre o descripción..."
             aria-label="Buscar productos por nombre o descripción"
-            className="w-full rounded-lg border border-gray-200 bg-[#F9FAFB] py-2.5 pr-9 pl-10 text-sm text-[#111827] placeholder:text-gray-400 transition-colors focus:border-brand-lavender focus:bg-white focus:outline-none"
+            className="w-full rounded-lg border border-gray-200 bg-[#F9FAFB] py-2.5 pr-9 pl-10 text-sm text-[#111827] placeholder:text-gray-500 transition-colors focus:border-brand-lavender focus:bg-white focus:outline-none"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => onSearchChange('')}
               aria-label="Limpiar búsqueda"
-              className="absolute top-1/2 right-2 -translate-y-1/2 rounded-md p-1 text-gray-400 transition-colors hover:bg-gray-100 hover:text-[#111827] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-lavender"
+              className="absolute top-1/2 right-2 -translate-y-1/2 rounded-md p-1 text-gray-500 transition-colors hover:bg-gray-100 hover:text-[#111827] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-lavender"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>

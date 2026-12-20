@@ -69,7 +69,7 @@ export default function ServiceFormModal({ initialService, onClose, onSave, onUp
             </div>
             <div className="flex-1 space-y-2.5">
               <label htmlFor="service-image-url" className="block text-xs font-medium text-gray-700">Imagen del servicio (URL o subir a Cloudinary)</label>
-              <input id="service-image-url" type="url" value={imagenUrl} onChange={(event) => setImagenUrl(event.target.value)} placeholder="https://.../imagen.jpg" className="w-full rounded-lg border border-gray-200 bg-[#F9FAFB] px-3 py-2 text-sm text-[#111827] placeholder:text-gray-400 focus:border-brand-lavender focus:bg-white focus:outline-none" />
+              <input id="service-image-url" type="url" value={imagenUrl} onChange={(event) => setImagenUrl(event.target.value)} placeholder="https://.../imagen.jpg" className="w-full rounded-lg border border-gray-200 bg-[#F9FAFB] px-3 py-2 text-sm text-[#111827] placeholder:text-gray-500 focus:border-brand-lavender focus:bg-white focus:outline-none" />
               <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-[#111827] transition-colors hover:border-brand-lavender hover:bg-brand-lavender-soft">
                 <Upload className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{isUploading ? 'Subiendo imagen...' : 'Subir imagen'}</span>
@@ -80,24 +80,24 @@ export default function ServiceFormModal({ initialService, onClose, onSave, onUp
 
           <div>
             <label htmlFor="service-name" className="mb-1.5 block text-xs font-medium text-gray-700">Nombre *</label>
-            <input id="service-name" type="text" required maxLength={120} value={nombre} onChange={(event) => setNombre(event.target.value)} placeholder="Ej. Personalización" className="w-full rounded-lg border border-gray-200 bg-[#F9FAFB] px-3.5 py-2.5 text-sm text-[#111827] placeholder:text-gray-400 focus:border-brand-lavender focus:bg-white focus:outline-none" />
+            <input id="service-name" type="text" required maxLength={120} value={nombre} onChange={(event) => setNombre(event.target.value)} placeholder="Ej. Personalización" className="w-full rounded-lg border border-gray-200 bg-[#F9FAFB] px-3.5 py-2.5 text-sm text-[#111827] placeholder:text-gray-500 focus:border-brand-lavender focus:bg-white focus:outline-none" />
           </div>
 
           <div>
-            <label htmlFor="service-price" className="mb-1.5 block text-xs font-medium text-gray-700">Precio ({STORE_CONFIG.currencySymbol}) <span className="font-normal text-gray-400">· opcional</span></label>
-            <input id="service-price" type="number" min="0" step="0.01" value={precio} onChange={(event) => setPrecio(event.target.value)} placeholder="Dejar vacío para consultar" className="w-full rounded-lg border border-gray-200 bg-[#F9FAFB] px-3.5 py-2.5 text-sm text-[#111827] tabular-nums placeholder:text-gray-400 focus:border-brand-lavender focus:bg-white focus:outline-none" />
+            <label htmlFor="service-price" className="mb-1.5 block text-xs font-medium text-gray-700">Precio ({STORE_CONFIG.currencySymbol}) <span className="font-normal text-gray-500">· opcional</span></label>
+            <input id="service-price" type="number" min="0" step="0.01" value={precio} onChange={(event) => setPrecio(event.target.value)} placeholder="Dejar vacío para consultar" className="w-full rounded-lg border border-gray-200 bg-[#F9FAFB] px-3.5 py-2.5 text-sm text-[#111827] tabular-nums placeholder:text-gray-500 focus:border-brand-lavender focus:bg-white focus:outline-none" />
           </div>
 
           <div>
             <label htmlFor="service-description" className="mb-1.5 block text-xs font-medium text-gray-700">Descripción</label>
-            <textarea id="service-description" rows={4} maxLength={2000} value={descripcion} onChange={(event) => setDescripcion(event.target.value)} placeholder="Describe el servicio, qué incluye y detalles importantes..." className="w-full resize-y rounded-lg border border-gray-200 bg-[#F9FAFB] px-3.5 py-2.5 text-sm text-[#111827] placeholder:text-gray-400 focus:border-brand-lavender focus:bg-white focus:outline-none" />
+            <textarea id="service-description" rows={4} maxLength={2000} value={descripcion} onChange={(event) => setDescripcion(event.target.value)} placeholder="Describe el servicio, qué incluye y detalles importantes..." className="w-full resize-y rounded-lg border border-gray-200 bg-[#F9FAFB] px-3.5 py-2.5 text-sm text-[#111827] placeholder:text-gray-500 focus:border-brand-lavender focus:bg-white focus:outline-none" />
           </div>
 
           <label className={`flex items-start gap-3 rounded-xl border p-3.5 transition-colors ${destacado ? 'border-brand-lavender bg-brand-lavender-soft' : 'border-gray-200 bg-white'} cursor-pointer`}>
             <input type="checkbox" checked={destacado} disabled={disableFeatured} onChange={(event) => setDestacado(event.target.checked)} className="mt-0.5 h-4 w-4 rounded border-gray-300 accent-brand-lavender-dark disabled:opacity-50" />
             <div>
               <span className="inline-flex items-center gap-1.5 text-sm font-medium text-[#111827]">
-                <Star className={`h-3.5 w-3.5 ${destacado ? 'fill-brand-lavender text-brand-lavender' : 'text-gray-400'}`} aria-hidden="true" />
+                <Star className={`h-3.5 w-3.5 ${destacado ? 'fill-brand-lavender text-brand-lavender' : 'text-gray-500'}`} aria-hidden="true" />
                 Mostrar en el carrusel principal
               </span>
               <p className="mt-0.5 text-xs text-gray-500">{disableFeatured ? 'Ejecuta supabase/schema.sql para habilitar esta opción.' : 'Los servicios marcados podrán aparecer en el carrusel de inicio.'}</p>
