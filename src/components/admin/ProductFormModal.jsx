@@ -242,7 +242,7 @@ export default function ProductFormModal({
                 htmlFor="prod-image"
                 className="block text-xs font-medium text-gray-700"
               >
-                Imagen del producto (URL o subir a Cloudinary)
+                Imagen principal (portada)
               </label>
               <input
                 id="prod-image"
@@ -271,6 +271,7 @@ export default function ProductFormModal({
                 onChange={handleFileChange}
                 className="hidden"
               />
+              <p className="text-[11px] text-gray-500">Esta es la foto de portada y respaldo. Al elegir una variante con su propia foto, la imagen principal se reemplaza automáticamente.</p>
             </div>
           </div>
 
@@ -364,7 +365,7 @@ export default function ProductFormModal({
 
           {attributePairs.length > 0 && (
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-gray-700">Imágenes por variante</label>
+              <label className="mb-1.5 block text-xs font-medium text-gray-700">Imágenes por variante (reemplazan la portada al elegirla)</label>
               <div className="space-y-3 rounded-xl border border-gray-200 bg-[#F9FAFB] p-3">
                 {attributePairs.map(({ key, value }, i) => {
                   const url = variantImages[key]?.[value];
@@ -416,7 +417,7 @@ export default function ProductFormModal({
                 })}
               </div>
               <p className="mt-1 text-[11px] text-gray-500">
-                Sube una foto distinta para cada variante (ej. cada color). Si no subes ninguna, se usará la imagen principal del producto.
+                Sube una foto distinta para cada variante (ej. cada color). Al seleccionar esa variante en la tienda, la imagen principal se reemplaza por la de la variante; si no subes ninguna, se mantiene la imagen principal.
               </p>
             </div>
           )}

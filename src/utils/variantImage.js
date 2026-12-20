@@ -35,3 +35,27 @@ export function collectVariantImages(product) {
   }
   return out;
 }
+
+// Devuelve la clave del atributo que conduce las imágenes de variante: la que
+// tiene entradas en imagenes_atributos y además existe en los atributos del
+// producto. Se prefiere la de más opciones. Retorna null si ninguna aplica.
+export function getPrimaryVariantKey(product) {
+  const map = product && product.imagenes_atributos;
+  const attrs = product && product.atributos;
+  if (!map || typeof map !== "object" || !attrs || typeof attrs !== "object") {
+    return null;
+  }
+  let best = null;
+  let bestCount = -1;
+  for (const key of Object.keys(map)) {
+    if (!Object.prototype.hasOwnProperty.call(attrs, key)) continue;
+    const raw = attrs[key];
+    const values = Array.isArray(raw) ? raw : raw == null || raw === '' ? [] : [raw];
+    const count = values.length;
+    if (count > bestCount) {
+      bestCount = count;
+      best = key;
+    }
+  }
+  return best;
+}

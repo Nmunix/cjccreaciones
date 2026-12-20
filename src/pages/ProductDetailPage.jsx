@@ -15,7 +15,7 @@ import {
   getValidOffer,
   getDiscountPercent,
 } from '../utils/format.js';
-import { getVariantImage, collectVariantImages } from '../utils/variantImage.js';
+import { getVariantImage, collectVariantImages, getPrimaryVariantKey } from '../utils/variantImage.js';
 import { optimizeCloudinaryUrl } from '../utils/cloudinary.js';
 
 function ProductDetailSkeleton() {
@@ -45,21 +45,29 @@ function ProductDetailContent({ product, onAddToCart, cartItems, onUpdateQuantit
 
   const variantImages = collectVariantImages(product);
   const effectiveImage = getVariantImage(product, options) || product.imagen_url;
-  const defaultOptions = useMemo(
-    () =>
-      Object.fromEntries(
-        Object.entries(attributes).map(([key, value]) => [
-          key,
-          String(Array.isArray(value) ? value[0] ?? '' : value ?? ''),
-        ]),
-      ),
-    [product.id],
-  );
+
+  // Atributo que conduce las imágenes de variante y sus opciones (galería).
+  const primaryKey = getPrimaryVariantKey(product);
+  const primaryValues = primaryKey
+    ? (Array.isArray(attributes[primaryKey]) ? attributes[primaryKey] : [attributes[primaryKey]]).map(String)
+    : [];
+  const hasOwnImage = (value) =>
+    Boolean(primaryKey && product.imagenes_atributos?.[primaryKey]?.[value]);
+  const allHaveImages =
+    primaryValues.length > 0 && primaryValues.every((value) => hasOwnImage(value));
+  // Mostrar la portada (imagen_url) como miniatura solo si alguna opción no tiene
+  // foto propia o si ninguna variante tiene imagen (evita duplicar sin opción).
+  const showCover = !allHaveImages;
+  const coverFallbackValue = primaryKey
+    ? primaryValues.find((value) => !hasOwnImage(value)) ?? null
+    : null;
 
   useEffect(() => {
-    variantImages.forEach((thumb) => {
+    const urls = [product.imagen_url, ...variantImages.map((thumb) => thumb.url)];
+    urls.forEach((url) => {
+      if (!url) return;
       const img = new Image();
-      img.src = optimizeCloudinaryUrl(thumb.url) || thumb.url;
+      img.src = optimizeCloudinaryUrl(url) || url;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [product.id]);
@@ -87,30 +95,41 @@ function ProductDetailContent({ product, onAddToCart, cartItems, onUpdateQuantit
           {offerPrice && <span className="absolute left-4 top-4 rounded-full bg-[#111827] px-3 py-1.5 text-xs font-semibold text-white">-{discountPercent}%</span>}
         </div>
 
-        {variantImages.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Imágenes de variantes">
-            <button
-              type="button"
-              onClick={() => setOptions(defaultOptions)}
-              aria-label="Ver imagen principal del producto"
-              className={`h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 transition-colors ${effectiveImage === product.imagen_url ? 'border-[#111827]' : 'border-gray-200 hover:border-gray-400'}`}
-            >
-              <ProductImage src={product.imagen_url} alt={product.nombre} iconClassName="h-5 w-5" />
-            </button>
-            {variantImages.map((thumb) => (
+        {showCover || primaryValues.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Galería de imágenes">
+            {showCover && (
               <button
-                key={`${thumb.key}::${thumb.value}`}
                 type="button"
-                onClick={() => setOptions((current) => ({ ...current, [thumb.key]: thumb.value }))}
-                aria-label={`Ver variante ${thumb.value}`}
-                aria-pressed={effectiveImage === thumb.url}
-                className={`h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 transition-colors ${effectiveImage === thumb.url ? 'border-[#111827]' : 'border-gray-200 hover:border-gray-400'}`}
+                onClick={() => {
+                  if (primaryKey && coverFallbackValue) {
+                    setOptions((current) => ({ ...current, [primaryKey]: coverFallbackValue }));
+                  }
+                }}
+                aria-label="Ver imagen principal del producto"
+                aria-pressed={effectiveImage === product.imagen_url}
+                className={`h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 transition-colors ${effectiveImage === product.imagen_url ? 'border-[#111827]' : 'border-gray-200 hover:border-gray-400'}`}
               >
-                <ProductImage src={thumb.url} alt={thumb.value} iconClassName="h-5 w-5" />
+                <ProductImage src={product.imagen_url} alt={product.nombre} iconClassName="h-5 w-5" />
               </button>
-            ))}
+            )}
+            {primaryValues.map((value) => {
+              const url = getVariantImage(product, { [primaryKey]: value });
+              const isActive = options[primaryKey] === value;
+              return (
+                <button
+                  key={`${primaryKey}::${value}`}
+                  type="button"
+                  onClick={() => setOptions((current) => ({ ...current, [primaryKey]: value }))}
+                  aria-label={`Ver variante ${value}`}
+                  aria-pressed={isActive}
+                  className={`h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 transition-colors ${isActive ? 'border-[#111827]' : 'border-gray-200 hover:border-gray-400'}`}
+                >
+                  <ProductImage src={url} alt={value} iconClassName="h-5 w-5" />
+                </button>
+              );
+            })}
           </div>
-        )}
+        ) : null}
       </div>
 
       <div className="min-w-0 break-words [overflow-wrap:anywhere] flex flex-col md:sticky md:top-24">
