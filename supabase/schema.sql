@@ -35,6 +35,7 @@ create table if not exists public.productos (
   imagen_url text,
   destacado boolean not null default false,
   atributos jsonb not null default '{}'::jsonb,
+  imagenes_atributos jsonb not null default '{}'::jsonb,
   precio_oferta numeric(12, 2),
   activo boolean not null default true
 );
@@ -44,6 +45,10 @@ alter table public.productos
   add column if not exists destacado boolean not null default false;
 alter table public.productos
   add column if not exists atributos jsonb not null default '{}'::jsonb;
+-- Imágenes por variante/atributo (ej. color). Forma: {"color": {"Negro": "https://...", "Blanco": "https://..."}}.
+-- Si un atributo/valor no tiene entrada, la UI hace fallback a imagen_url.
+alter table public.productos
+  add column if not exists imagenes_atributos jsonb not null default '{}'::jsonb;
 alter table public.productos
   add column if not exists precio_oferta numeric(12, 2);
 alter table public.productos
@@ -234,3 +239,7 @@ create policy "Admin eliminar promociones"
 
 -- Las imágenes se almacenan en Cloudinary; productos.imagen_url guarda la URL segura.
 -- Configura un upload preset unsigned en Cloudinary para permitir subidas desde el navegador.
+
+-- Documentación de la columna de imágenes por variante:
+comment on column public.productos.imagenes_atributos is
+  'Mapa de imágenes por variante. Forma: {"color": {"Negro": "https://...", "Blanco": "https://..."}}. Fallback a imagen_url cuando falte la clave.';

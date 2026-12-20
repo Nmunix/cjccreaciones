@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Star, Upload, X } from 'lucide-react';
 import { STORE_CONFIG } from '../../config/store.js';
 import ProductImage from '../ProductImage.jsx';
@@ -28,6 +28,12 @@ export default function ProductFormModal({
   const [isSaving, setIsSaving] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [variantImages, setVariantImages] = useState(
+    initialProduct?.imagenes_atributos && typeof initialProduct.imagenes_atributos === 'object'
+      ? initialProduct.imagenes_atributos
+      : {},
+  );
+  const [uploadingKey, setUploadingKey] = useState(null);
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -49,6 +55,59 @@ export default function ProductFormModal({
     categoria && !categoryNames.includes(categoria)
       ? [categoria, ...categoryNames]
       : categoryNames;
+
+  const attributePairs = useMemo(() => {
+    try {
+      const parsed = JSON.parse(atributosJson || '{}');
+      const pairs = [];
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        for (const [key, value] of Object.entries(parsed)) {
+          if (Array.isArray(value)) {
+            value.forEach((item) => pairs.push({ key, value: String(item) }));
+          } else if (value != null && value !== '') {
+            pairs.push({ key, value: String(value) });
+          }
+        }
+      }
+      return pairs;
+    } catch {
+      return [];
+    }
+  }, [atributosJson]);
+
+  async function handleVariantFileChange(event, key, value) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    const uploadKey = `${key}::${value}`;
+    setErrorMessage('');
+    setUploadingKey(uploadKey);
+    const result = await onUploadImage(file);
+    setUploadingKey(null);
+
+    if (result.error) {
+      setErrorMessage(result.error);
+    } else if (result.url) {
+      setVariantImages((prev) => ({
+        ...prev,
+        [key]: { ...(prev[key] || {}), [value]: result.url },
+      }));
+    }
+  }
+
+  function handleRemoveVariantImage(key, value) {
+    setVariantImages((prev) => {
+      const next = { ...prev };
+      if (next[key]) {
+        const values = { ...next[key] };
+        delete values[value];
+        if (Object.keys(values).length === 0) delete next[key];
+        else next[key] = values;
+      }
+      return next;
+    });
+  }
 
   async function handleFileChange(event) {
     const file = event.target.files?.[0];
@@ -82,6 +141,14 @@ export default function ProductFormModal({
       return;
     }
 
+    const imagenes_atributos = {};
+    for (const { key, value } of attributePairs) {
+      const url = variantImages[key]?.[value];
+      if (url) {
+        (imagenes_atributos[key] ||= {})[value] = url;
+      }
+    }
+
     const result = await onSave({
       nombre,
       precio,
@@ -90,6 +157,7 @@ export default function ProductFormModal({
       imagen_url: imagenUrl,
       descripcion,
       atributos,
+      imagenes_atributos,
       destacado,
       activo: initialProduct?.activo !== false,
     });
@@ -257,6 +325,56 @@ export default function ProductFormModal({
             <textarea id="prod-attributes" rows={3} value={atributosJson} onChange={(event) => setAtributosJson(event.target.value)} placeholder={'{"color":"Negro","size":["A5","A4"]}'} className="w-full resize-y rounded-lg border border-gray-200 bg-[#F9FAFB] px-3.5 py-2.5 font-mono text-xs text-[#111827] placeholder:text-gray-500 focus:border-brand-lavender focus:bg-white focus:outline-none" />
             <p className="mt-1 text-[11px] text-gray-500">Los valores en arreglos se mostrarán como opciones seleccionables.</p>
           </div>
+
+          {attributePairs.length > 0 && (
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-gray-700">Imágenes por variante</label>
+              <div className="space-y-3 rounded-xl border border-gray-200 bg-[#F9FAFB] p-3">
+                {attributePairs.map(({ key, value }) => {
+                  const url = variantImages[key]?.[value];
+                  const isUploading = uploadingKey === `${key}::${value}`;
+                  return (
+                    <div key={`${key}::${value}`} className="flex items-center gap-3">
+                      <div className="h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-gray-200 bg-white">
+                        <ProductImage src={url || ''} alt={`${key}: ${value}`} iconClassName="h-5 w-5" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-medium text-[#111827]">
+                          <span className="text-gray-500">{key}:</span> {value}
+                        </p>
+                        <div className="mt-1 flex items-center gap-2">
+                          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-xs font-medium text-[#111827] transition-colors hover:border-brand-lavender hover:bg-brand-lavender-soft">
+                            <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>{isUploading ? 'Subiendo…' : url ? 'Cambiar foto' : 'Subir foto'}</span>
+                            <input
+                              type="file"
+                              accept="image/png,image/jpeg,image/webp,image/gif"
+                              disabled={isUploading || isSaving}
+                              onChange={(event) => handleVariantFileChange(event, key, value)}
+                              className="sr-only"
+                            />
+                          </label>
+                          {url && (
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveVariantImage(key, value)}
+                              disabled={isUploading || isSaving}
+                              className="inline-flex items-center rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-xs font-medium text-red-600 transition-colors hover:bg-red-50 disabled:opacity-60"
+                            >
+                              Quitar
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <p className="mt-1 text-[11px] text-gray-500">
+                Sube una foto distinta para cada variante (ej. cada color). Si no subes ninguna, se usará la imagen principal del producto.
+              </p>
+            </div>
+          )}
 
           <label
             className={`flex items-start gap-3 rounded-xl border p-3.5 transition-colors ${

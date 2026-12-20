@@ -15,6 +15,8 @@ import {
   getValidOffer,
   getDiscountPercent,
 } from '../utils/format.js';
+import { getVariantImage, collectVariantImages } from '../utils/variantImage.js';
+import { optimizeCloudinaryUrl } from '../utils/cloudinary.js';
 
 function ProductDetailSkeleton() {
   return (
@@ -41,6 +43,27 @@ function ProductDetailContent({ product, onAddToCart, cartItems, onUpdateQuantit
   const attributes = product.atributos && typeof product.atributos === 'object' ? product.atributos : {};
   const [options, setOptions] = useState(() => Object.fromEntries(Object.entries(attributes).map(([key, value]) => [key, String(Array.isArray(value) ? value[0] ?? '' : value ?? '')])));
 
+  const variantImages = collectVariantImages(product);
+  const effectiveImage = getVariantImage(product, options) || product.imagen_url;
+  const defaultOptions = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.entries(attributes).map(([key, value]) => [
+          key,
+          String(Array.isArray(value) ? value[0] ?? '' : value ?? ''),
+        ]),
+      ),
+    [product.id],
+  );
+
+  useEffect(() => {
+    variantImages.forEach((thumb) => {
+      const img = new Image();
+      img.src = optimizeCloudinaryUrl(thumb.url) || thumb.url;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [product.id]);
+
   useEffect(() => {
     document.title = `${product.nombre} — ${STORE_CONFIG.name}`;
   }, [product.nombre]);
@@ -53,14 +76,41 @@ function ProductDetailContent({ product, onAddToCart, cartItems, onUpdateQuantit
 
   return (
     <div className="grid min-w-0 grid-cols-1 items-start gap-8 md:grid-cols-2 lg:gap-14">
-      <div className="relative aspect-square w-full overflow-hidden rounded-2xl border border-gray-100 bg-[#F9FAFB]">
-        <ProductImage
-          src={product.imagen_url}
-          alt={product.nombre}
-          loading="eager"
-          iconClassName="h-12 w-12"
-        />
-        {offerPrice && <span className="absolute left-4 top-4 rounded-full bg-[#111827] px-3 py-1.5 text-xs font-semibold text-white">-{discountPercent}%</span>}
+      <div className="flex flex-col gap-3">
+        <div className="relative aspect-square w-full overflow-hidden rounded-2xl border border-gray-100 bg-[#F9FAFB]">
+          <ProductImage
+            src={effectiveImage}
+            alt={product.nombre}
+            loading="eager"
+            iconClassName="h-12 w-12"
+          />
+          {offerPrice && <span className="absolute left-4 top-4 rounded-full bg-[#111827] px-3 py-1.5 text-xs font-semibold text-white">-{discountPercent}%</span>}
+        </div>
+
+        {variantImages.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Imágenes de variantes">
+            <button
+              type="button"
+              onClick={() => setOptions(defaultOptions)}
+              aria-label="Ver imagen principal del producto"
+              className={`h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 transition-colors ${effectiveImage === product.imagen_url ? 'border-[#111827]' : 'border-gray-200 hover:border-gray-400'}`}
+            >
+              <ProductImage src={product.imagen_url} alt={product.nombre} iconClassName="h-5 w-5" />
+            </button>
+            {variantImages.map((thumb) => (
+              <button
+                key={`${thumb.key}::${thumb.value}`}
+                type="button"
+                onClick={() => setOptions((current) => ({ ...current, [thumb.key]: thumb.value }))}
+                aria-label={`Ver variante ${thumb.value}`}
+                aria-pressed={effectiveImage === thumb.url}
+                className={`h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 transition-colors ${effectiveImage === thumb.url ? 'border-[#111827]' : 'border-gray-200 hover:border-gray-400'}`}
+              >
+                <ProductImage src={thumb.url} alt={thumb.value} iconClassName="h-5 w-5" />
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="min-w-0 break-words [overflow-wrap:anywhere] flex flex-col md:sticky md:top-24">

@@ -1,8 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { MessageCircle, Minus, Plus, ShoppingBag, X } from 'lucide-react';
 import ProductImage from './ProductImage.jsx';
 import SelectDropdown from './SelectDropdown.jsx';
 import { buildSingleProductWhatsAppUrl, formatPrice, getDiscountPercent, getEffectivePrice, getValidOffer } from '../utils/format.js';
+import { getVariantImage, collectVariantImages } from '../utils/variantImage.js';
+import { optimizeCloudinaryUrl } from '../utils/cloudinary.js';
 
 function formatAttributeName(name) {
   return String(name).replace(/[_-]+/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
@@ -16,6 +18,17 @@ export default function ProductDetailModal({ product, onClose, onAddToCart }) {
   const whatsappUrl = useMemo(() => buildSingleProductWhatsAppUrl(product, quantity, options), [product, quantity, options]);
   const offerPrice = getValidOffer(product);
   const discountPercent = getDiscountPercent(product);
+  const variantImages = collectVariantImages(product);
+  const effectiveImage = getVariantImage(product, options) || product.imagen_url;
+  const defaultOptions = Object.fromEntries(optionEntries.map(([key, value]) => [key, String(Array.isArray(value) ? value[0] ?? '' : value ?? '')]));
+
+  useEffect(() => {
+    variantImages.forEach((thumb) => {
+      const img = new Image();
+      img.src = optimizeCloudinaryUrl(thumb.url) || thumb.url;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [product.id]);
 
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="product-modal-title">
@@ -23,7 +36,17 @@ export default function ProductDetailModal({ product, onClose, onAddToCart }) {
       <section className="relative z-10 max-h-[92dvh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white shadow-2xl">
         <button type="button" onClick={onClose} aria-label="Cerrar" className="absolute right-3 top-3 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600"><X className="h-4 w-4" /></button>
         <div className="grid min-w-0 md:grid-cols-2">
-          <div className="relative aspect-square bg-[#F4F4F5] md:aspect-auto md:min-h-[420px]"><ProductImage src={product.imagen_url} alt={product.nombre} loading="eager" fetchPriority="high" />{offerPrice && <span className="absolute left-4 top-4 rounded-full bg-[#111827] px-3 py-1.5 text-xs font-semibold text-white">-{discountPercent}%</span>}</div>
+          <div className="flex flex-col gap-3">
+            <div className="relative aspect-square bg-[#F4F4F5] md:aspect-auto md:min-h-[420px]"><ProductImage src={effectiveImage} alt={product.nombre} loading="eager" fetchPriority="high" />{offerPrice && <span className="absolute left-4 top-4 rounded-full bg-[#111827] px-3 py-1.5 text-xs font-semibold text-white">-{discountPercent}%</span>}</div>
+            {variantImages.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 px-1" role="group" aria-label="Imágenes de variantes">
+                <button type="button" onClick={() => setOptions(defaultOptions)} aria-label="Ver imagen principal del producto" className={`h-14 w-14 shrink-0 overflow-hidden rounded-lg border-2 transition-colors ${effectiveImage === product.imagen_url ? 'border-[#111827]' : 'border-gray-200 hover:border-gray-400'}`}><ProductImage src={product.imagen_url} alt={product.nombre} iconClassName="h-5 w-5" /></button>
+                {variantImages.map((thumb) => (
+                  <button key={`${thumb.key}::${thumb.value}`} type="button" onClick={() => setOptions((current) => ({ ...current, [thumb.key]: thumb.value }))} aria-label={`Ver variante ${thumb.value}`} aria-pressed={effectiveImage === thumb.url} className={`h-14 w-14 shrink-0 overflow-hidden rounded-lg border-2 transition-colors ${effectiveImage === thumb.url ? 'border-[#111827]' : 'border-gray-200 hover:border-gray-400'}`}><ProductImage src={thumb.url} alt={thumb.value} iconClassName="h-5 w-5" /></button>
+                ))}
+              </div>
+            )}
+          </div>
           <div className="min-w-0 break-words p-5 sm:p-7">
             {product.categoria && <p className="text-xs font-medium uppercase tracking-wider text-gray-500">{product.categoria}</p>}
             <h2 id="product-modal-title" className="mt-2 text-2xl font-semibold tracking-tight">{product.nombre}</h2>
