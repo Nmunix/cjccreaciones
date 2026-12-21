@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { buildSingleProductWhatsAppUrl, buildWhatsAppContactUrl, formatPrice, getDiscountPercent, getEffectivePrice, getValidOffer } from '../utils/format.js';
 import ProductImage from './ProductImage.jsx';
 import { getProductPath } from '../utils/productUrl.js';
+import { getServicePath } from '../utils/serviceUrl.js';
 
 const AUTOPLAY_MS = 6000;
 
@@ -81,7 +82,7 @@ export default function HeroCarousel({ slides = [] }) {
         <div className="flex transition-transform duration-500 ease-out" style={{ transform: `translateX(-${safeIndex * 100}%)` }}>
           {slides.map((slide, index) => {
             const isService = slide.type === 'servicio';
-            const productPath = isService ? null : getProductPath(slide);
+            const detailPath = isService ? getServicePath(slide) : getProductPath(slide);
             const whatsappUrl = isService
               ? buildWhatsAppContactUrl(`Hola, quisiera consultar sobre el servicio: ${slide.nombre}.`)
               : buildSingleProductWhatsAppUrl(slide, 1);
@@ -107,7 +108,11 @@ export default function HeroCarousel({ slides = [] }) {
                 className="grid w-full shrink-0 grid-cols-1 md:grid-cols-2"
               >
                 <div className={imageClassName}>
-                  {isService ? image : <Link to={productPath} tabIndex={index === safeIndex ? 0 : -1} className="block h-full w-full">{image}</Link>}
+                  {detailPath ? (
+                    <Link to={detailPath} tabIndex={index === safeIndex ? 0 : -1} className="block h-full w-full">{image}</Link>
+                  ) : (
+                    image
+                  )}
                   {offerPrice && <span className="absolute left-4 top-4 rounded-full bg-[#111827] px-3 py-1.5 text-xs font-semibold text-white">-{discountPercent}%</span>}
                 </div>
 
@@ -122,7 +127,17 @@ export default function HeroCarousel({ slides = [] }) {
                   </div>
 
                   <h2 className="text-2xl leading-tight font-semibold tracking-tight text-[#111827] sm:text-3xl lg:text-4xl">
-                    {slide.nombre}
+                    {isService ? (
+                      <Link
+                        to={detailPath}
+                        tabIndex={index === safeIndex ? 0 : -1}
+                        className="transition-colors hover:text-brand-lavender focus-visible:outline-none focus-visible:underline"
+                      >
+                        {slide.nombre}
+                      </Link>
+                    ) : (
+                      slide.nombre
+                    )}
                   </h2>
 
                   {slide.descripcion && (
@@ -139,7 +154,7 @@ export default function HeroCarousel({ slides = [] }) {
                   <div className="mt-6 flex flex-wrap items-center gap-3">
                     {!isService && (
                       <Link
-                        to={productPath}
+                        to={detailPath}
                         tabIndex={index === safeIndex ? 0 : -1}
                         className="inline-flex items-center justify-center rounded-lg bg-[#111827] px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#1F2937] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111827] focus-visible:ring-offset-2"
                       >

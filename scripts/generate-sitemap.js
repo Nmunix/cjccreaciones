@@ -106,16 +106,17 @@ async function fetchServices(supabaseUrl, apiKey) {
   return rows.filter((row) => row?.id != null && row?.nombre && row?.activo !== false);
 }
 
-// Ruta de detalle de un servicio. La app actual NO tiene una página de detalle
-// por servicio (ServicesSection abre cada servicio vía WhatsApp), por lo que no
-// existe una ruta de detalle. Por eso devolvemos null y NO se generan URLs
-// individuales, tal como pide el requerimiento ("si existe una ruta de detalle").
-//
-// Si en el futuro se añade una ruta de detalle (p.ej. `/servicio/:slug`), basta
-// con implementar aquí la generación del slug a partir de `service.nombre` e
-// `service.id`, del mismo modo que `productPath`.
+// Ruta de detalle de un servicio. App.jsx registra `/servicio/:slug` y
+// ServiceDetailPage resuelve el servicio por id/token, igual que los productos.
+// El slug se genera con las mismas funciones que el front (slugify + token del id).
+function getServiceSlug(service) {
+  const name = slugify(service?.nombre) || 'servicio';
+  return `${name}-${publicToken(service?.id)}`;
+}
+
 function servicePath(service) {
-  return null;
+  if (!service?.id) return null;
+  return `/servicio/${encodeURIComponent(getServiceSlug(service))}`;
 }
 
 function todayIso() {
