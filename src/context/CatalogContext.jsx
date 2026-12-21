@@ -59,7 +59,7 @@ function writeDemoStorage(key, value) {
 }
 
 const PRODUCT_COLS_FULL =
-  "id, nombre, precio, descripcion, categoria, imagen_url, destacado, atributos, imagenes_atributos, precio_oferta, activo";
+  "id, nombre, precio, descripcion, categoria, imagen_url, destacado, atributos, imagenes_atributos, precios_atributos, precio_oferta, activo";
 
 function dropProductCols(missing) {
   return PRODUCT_COLS_FULL.split(",")
@@ -69,14 +69,22 @@ function dropProductCols(missing) {
 }
 
 // Ejecuta una consulta de productos tolerando columnas faltantes
-// (atributos, destacado, imagenes_atributos) para mantener retrocompatibilidad
-// antes de ejecutar la migración en Supabase.
+// (atributos, destacado, imagenes_atributos, precios_atributos) para mantener
+// retrocompatibilidad antes de ejecutar la migración en Supabase.
 async function runProductSelect(buildQuery, hooks = {}) {
   let result = await buildQuery(PRODUCT_COLS_FULL, new Set());
   const missing = new Set();
-  for (let attempt = 0; attempt < 3 && result.error; attempt += 1) {
+  for (let attempt = 0; attempt < 5 && result.error; attempt += 1) {
     let column = null;
+    // precios_atributos se chequea ANTES que atributos: el nombre de columna
+    // "precios_atributos" contiene a "atributos" como subcadena, por lo que un
+    // error de la primera no debe interpretarse erróneamente como de la segunda.
     if (
+      isMissingColumnError(result.error, "precios_atributos") &&
+      !missing.has("precios_atributos")
+    )
+      column = "precios_atributos";
+    else if (
       isMissingColumnError(result.error, "imagenes_atributos") &&
       !missing.has("imagenes_atributos")
     )
@@ -119,6 +127,10 @@ function normalizeProductRow(row) {
     imagenes_atributos:
       row.imagenes_atributos && typeof row.imagenes_atributos === "object"
         ? row.imagenes_atributos
+        : {},
+    precios_atributos:
+      row.precios_atributos && typeof row.precios_atributos === "object"
+        ? row.precios_atributos
         : {},
   };
 }
@@ -408,7 +420,7 @@ export function CatalogProvider({ children }) {
     const response = await supabase
       .from("productos")
       .select(
-        "id, nombre, precio, precio_oferta, descripcion, categoria, imagen_url, destacado, atributos, activo",
+        "id, nombre, precio, precio_oferta, descripcion, categoria, imagen_url, destacado, atributos, precios_atributos, activo",
       )
       .eq("activo", true)
       .not("precio_oferta", "is", null)
@@ -446,7 +458,7 @@ export function CatalogProvider({ children }) {
       const response = await supabase
         .from("productos")
         .select(
-          "id, nombre, precio, precio_oferta, descripcion, categoria, imagen_url, destacado, atributos, activo",
+          "id, nombre, precio, precio_oferta, descripcion, categoria, imagen_url, destacado, atributos, precios_atributos, activo",
         )
         .eq("activo", true)
         .eq("id", id)
@@ -537,6 +549,10 @@ export function CatalogProvider({ children }) {
             input.imagenes_atributos && typeof input.imagenes_atributos === "object"
               ? input.imagenes_atributos
               : {},
+          precios_atributos:
+            input.precios_atributos && typeof input.precios_atributos === "object"
+              ? input.precios_atributos
+              : {},
           precio_oferta,
           activo,
         });
@@ -547,6 +563,10 @@ export function CatalogProvider({ children }) {
       const imagenes_atributos =
         input.imagenes_atributos && typeof input.imagenes_atributos === "object"
           ? input.imagenes_atributos
+          : {};
+      const precios_atributos =
+        input.precios_atributos && typeof input.precios_atributos === "object"
+          ? input.precios_atributos
           : {};
       const basePayload = {
         nombre,
@@ -561,22 +581,34 @@ export function CatalogProvider({ children }) {
       if (!schemaWarnings.missingDestacado) basePayload.destacado = destacado;
 
       const selectCols = schemaWarnings.missingDestacado
-        ? "id, nombre, precio, descripcion, categoria, imagen_url, atributos, imagenes_atributos, precio_oferta"
-        : "id, nombre, precio, descripcion, categoria, imagen_url, destacado, atributos, imagenes_atributos, precio_oferta, activo";
+        ? "id, nombre, precio, descripcion, categoria, imagen_url, atributos, imagenes_atributos, precios_atributos, precio_oferta"
+        : "id, nombre, precio, descripcion, categoria, imagen_url, destacado, atributos, imagenes_atributos, precios_atributos, precio_oferta, activo";
 
-      let payload = { ...basePayload, imagenes_atributos };
+      let payload = { ...basePayload, imagenes_atributos, precios_atributos };
       let { data, error } = await supabase
         .from("productos")
         .insert(payload)
         .select(selectCols)
         .single();
 
-      if (error && isMissingColumnError(error, "imagenes_atributos")) {
-        payload = basePayload;
+      // Tolerancia: si falta alguna columna nueva (precios_atributos o
+      // imagenes_atributos), reintenta sin ella (por si la app se desplegó
+      // antes de ejecutar la migración en Supabase).
+      const droppedCols = new Set();
+      let guard = 0;
+      while (error && guard < 4) {
+        guard += 1;
+        let col = null;
+        if (isMissingColumnError(error, "precios_atributos") && !droppedCols.has("precios_atributos")) col = "precios_atributos";
+        else if (isMissingColumnError(error, "imagenes_atributos") && !droppedCols.has("imagenes_atributos")) col = "imagenes_atributos";
+        else break;
+        droppedCols.add(col);
+        const retryPayload = { ...payload };
+        delete retryPayload[col];
         const retry = await supabase
           .from("productos")
-          .insert(payload)
-          .select(dropProductCols(new Set(["imagenes_atributos"])))
+          .insert(retryPayload)
+          .select(dropProductCols(droppedCols))
           .single();
         data = retry.data;
         error = retry.error;
@@ -640,6 +672,10 @@ export function CatalogProvider({ children }) {
             input.imagenes_atributos && typeof input.imagenes_atributos === "object"
               ? input.imagenes_atributos
               : {},
+          precios_atributos:
+            input.precios_atributos && typeof input.precios_atributos === "object"
+              ? input.precios_atributos
+              : {},
           precio_oferta,
           activo,
         });
@@ -655,6 +691,10 @@ export function CatalogProvider({ children }) {
         input.imagenes_atributos && typeof input.imagenes_atributos === "object"
           ? input.imagenes_atributos
           : {};
+      const precios_atributos =
+        input.precios_atributos && typeof input.precios_atributos === "object"
+          ? input.precios_atributos
+          : {};
       const basePayload = {
         nombre,
         precio,
@@ -668,23 +708,34 @@ export function CatalogProvider({ children }) {
       if (!schemaWarnings.missingDestacado) basePayload.destacado = destacado;
 
       const selectCols = schemaWarnings.missingDestacado
-        ? "id, nombre, precio, descripcion, categoria, imagen_url, atributos, imagenes_atributos, precio_oferta"
-        : "id, nombre, precio, descripcion, categoria, imagen_url, destacado, atributos, imagenes_atributos, precio_oferta, activo";
+        ? "id, nombre, precio, descripcion, categoria, imagen_url, atributos, imagenes_atributos, precios_atributos, precio_oferta"
+        : "id, nombre, precio, descripcion, categoria, imagen_url, destacado, atributos, imagenes_atributos, precios_atributos, precio_oferta, activo";
 
-      let payload = { ...basePayload, imagenes_atributos };
+      let payload = { ...basePayload, imagenes_atributos, precios_atributos };
       let { data, error } = await supabase
         .from("productos")
         .update(payload)
         .eq("id", id)
         .select(selectCols);
 
-      if (error && isMissingColumnError(error, "imagenes_atributos")) {
-        payload = basePayload;
+      // Tolerancia: si falta alguna columna nueva (precios_atributos o
+      // imagenes_atributos), reintenta sin ella.
+      const droppedCols = new Set();
+      let guard = 0;
+      while (error && guard < 4) {
+        guard += 1;
+        let col = null;
+        if (isMissingColumnError(error, "precios_atributos") && !droppedCols.has("precios_atributos")) col = "precios_atributos";
+        else if (isMissingColumnError(error, "imagenes_atributos") && !droppedCols.has("imagenes_atributos")) col = "imagenes_atributos";
+        else break;
+        droppedCols.add(col);
+        const retryPayload = { ...payload };
+        delete retryPayload[col];
         const retry = await supabase
           .from("productos")
-          .update(payload)
+          .update(retryPayload)
           .eq("id", id)
-          .select(dropProductCols(new Set(["imagenes_atributos"])));
+          .select(dropProductCols(droppedCols));
         data = retry.data;
         error = retry.error;
       }

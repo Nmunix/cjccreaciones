@@ -16,6 +16,7 @@ import {
   getDiscountPercent,
 } from '../utils/format.js';
 import { getVariantImage, collectVariantImages } from '../utils/variantImage.js';
+import { getVariantPrice } from '../utils/variantPrice.js';
 import { optimizeCloudinaryUrl } from '../utils/cloudinary.js';
 
 function ProductDetailSkeleton() {
@@ -75,10 +76,13 @@ function ProductDetailContent({ product, onAddToCart, cartItems, onUpdateQuantit
   }, [product.nombre]);
 
   const cartItem = cartItems.find((item) => String(item.id) === String(product.id) && JSON.stringify(item.opciones || {}) === JSON.stringify(options));
-  const subtotal = getEffectivePrice(product) * quantity;
+  const variantUnitPrice = getVariantPrice(product, options);
+  const unitPrice = variantUnitPrice;
+  const subtotal = unitPrice * quantity;
   const whatsappUrl = buildSingleProductWhatsAppUrl(product, quantity, options);
   const offerPrice = getValidOffer(product);
   const discountPercent = getDiscountPercent(product);
+  const showOfferStrike = Boolean(offerPrice) && unitPrice === getEffectivePrice(product);
 
   return (
     <div className="grid min-w-0 grid-cols-1 items-start gap-8 md:grid-cols-2 lg:gap-14">
@@ -163,8 +167,8 @@ function ProductDetailContent({ product, onAddToCart, cartItems, onUpdateQuantit
         </h1>
 
         <div className="mt-4 flex items-baseline gap-2 tabular-nums">
-          <p className="text-2xl font-semibold text-[#111827]">{formatPrice(getEffectivePrice(product))}</p>
-          {offerPrice && <span className="text-sm text-gray-500 line-through">{formatPrice(product.precio)}</span>}
+          <p className="text-2xl font-semibold text-[#111827]">{formatPrice(unitPrice)}</p>
+          {showOfferStrike && <span className="text-sm text-gray-500 line-through">{formatPrice(product.precio)}</span>}
         </div>
 
         <div className="my-6 h-px bg-gray-100" />

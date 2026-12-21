@@ -4,6 +4,7 @@ import ProductImage from './ProductImage.jsx';
 import SelectDropdown from './SelectDropdown.jsx';
 import { buildSingleProductWhatsAppUrl, formatPrice, getDiscountPercent, getEffectivePrice, getValidOffer } from '../utils/format.js';
 import { getVariantImage, collectVariantImages } from '../utils/variantImage.js';
+import { getVariantPrice } from '../utils/variantPrice.js';
 import { optimizeCloudinaryUrl } from '../utils/cloudinary.js';
 
 function formatAttributeName(name) {
@@ -20,6 +21,8 @@ export default function ProductDetailModal({ product, onClose, onAddToCart }) {
   const discountPercent = getDiscountPercent(product);
   const variantImages = collectVariantImages(product);
   const effectiveImage = getVariantImage(product, options) || product.imagen_url;
+  const unitPrice = getVariantPrice(product, options);
+  const showOfferStrike = Boolean(offerPrice) && unitPrice === getEffectivePrice(product);
 
   // Atributos que tienen imágenes configuradas: se oculta su dropdown y se
   // muestran miniaturas visuales como selector principal (estilo Amazon).
@@ -82,7 +85,7 @@ export default function ProductDetailModal({ product, onClose, onAddToCart }) {
           <div className="min-w-0 break-words p-5 sm:p-7">
             {product.categoria && <p className="text-xs font-medium uppercase tracking-wider text-gray-500">{product.categoria}</p>}
             <h2 id="product-modal-title" className="mt-2 text-2xl font-semibold tracking-tight">{product.nombre}</h2>
-            <div className="mt-3 flex items-baseline gap-2"><p className="text-xl font-semibold">{formatPrice(getEffectivePrice(product))}</p>{offerPrice && <span className="text-sm text-gray-500 line-through">{formatPrice(product.precio)}</span>}</div>
+            <div className="mt-3 flex items-baseline gap-2"><p className="text-xl font-semibold">{formatPrice(unitPrice)}</p>{showOfferStrike && <span className="text-sm text-gray-500 line-through">{formatPrice(product.precio)}</span>}</div>
             <p className="mt-4 whitespace-pre-line text-sm leading-relaxed text-gray-600">{product.descripcion || 'Sin descripción disponible.'}</p>
             {hasNonImageAttributes && <div className="mt-5 space-y-3"><h3 className="text-sm font-semibold">Detalles y opciones</h3>{Object.entries(attributes).map(([key, value]) => {
               if (imageAttributeKeys.includes(key)) return null;
