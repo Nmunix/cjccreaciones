@@ -51,18 +51,16 @@ export function buildWhatsAppMessage(items) {
           )
         : [];
     const optionSummary = options.length
-      ? ` (${options.map(([key, value]) => `${key}: ${String(value).trim()}`).join(', ')})`
+      ? ` (${options.map(([key, value]) => `${String(key).trim()}: ${String(value).trim()}`).join(', ')})`
       : '';
+    const unitNote = qty > 1 ? ` (${formatPrice(unit)} c/u)` : '';
 
-    return `${qty}x ${String(item.nombre).trim()}${optionSummary} (${formatPrice(unit)} c/u = ${formatPrice(lineTotal)})`;
+    return `• *${qty}x* ${String(item.nombre).trim()}${optionSummary} — ${formatPrice(lineTotal)}${unitNote}`;
   });
 
-  const formattedTotal = new Intl.NumberFormat(STORE_CONFIG.locale, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(computedTotal);
+  const itemsBlock = lines.length ? `${lines.join('\n')}\n\n` : '';
 
-  return `Hola, me gustaría realizar el siguiente pedido (${lines.join(', ')}). *Total*: ${STORE_CONFIG.currencySymbol} ${formattedTotal} ¡Gracias!`;
+  return `Hola, me gustaría realizar el siguiente pedido:\n\n${itemsBlock}*Total: ${formatPrice(computedTotal)}*\n\n¡Gracias!`;
 }
 
 export function buildWhatsAppContactUrl(message) {
