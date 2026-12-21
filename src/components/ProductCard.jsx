@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Minus, MessageCircle, Plus, Trash2 } from 'lucide-react';
 import { Link } from 'react-router';
-import { buildSingleProductWhatsAppUrl, formatPrice, getDiscountPercent, getEffectivePrice, getValidOffer } from '../utils/format.js';
+import { buildSingleProductWhatsAppUrl, formatPrice, getDiscountPercent, getValidOffer } from '../utils/format.js';
 import ProductImage from './ProductImage.jsx';
+import { getProductDisplayPrice, hasVariantPrices } from '../utils/variantPrice.js';
 import { getProductPath } from '../utils/productUrl.js';
 
 export default function ProductCard({ product, onQuickAdd, onProductSelect, isLcpCandidate = false, linkState, cartItem, cartItems = [], onUpdateQuantity, onRemoveItem }) {
@@ -76,8 +77,12 @@ export default function ProductCard({ product, onQuickAdd, onProductSelect, isLc
         </Link>
 
         <div className="mt-1.5 flex flex-wrap items-baseline gap-2 tabular-nums">
-          <span className="text-sm font-semibold text-[#111827]">{formatPrice(getEffectivePrice(product))}</span>
-          {offerPrice && <span className="text-xs text-gray-500 line-through">{formatPrice(product.precio)}</span>}
+          {hasVariantPrices(product) ? (
+            <span className="text-sm font-semibold text-[#111827]">Desde {formatPrice(getProductDisplayPrice(product))}</span>
+          ) : (
+            <span className="text-sm font-semibold text-[#111827]">{formatPrice(getProductDisplayPrice(product))}</span>
+          )}
+          {offerPrice && !hasVariantPrices(product) && <span className="text-xs text-gray-500 line-through">{formatPrice(product.precio)}</span>}
         </div>
 
         <div className="mt-auto flex flex-col items-stretch gap-2 pt-3">

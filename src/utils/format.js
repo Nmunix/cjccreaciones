@@ -1,4 +1,5 @@
 import { STORE_CONFIG } from '../config/store.js';
+import { getVariantPrice } from './variantPrice.js';
 
 export function getValidOffer(product) {
   const price = Number(product?.precio);
@@ -43,10 +44,13 @@ export function sanitizePhoneNumber(rawPhone) {
 export function buildWhatsAppMessage(items, total) {
   const products = items
     .map((item) => {
+      const qty = Math.max(1, Number(item.cantidad) || 1);
+      const unit = Number(item.precio) || 0;
+      const lineTotal = unit * qty;
       const optionSummary = item.opciones && Object.keys(item.opciones).length
         ? ` (${Object.entries(item.opciones).map(([key, value]) => `${key}: ${value}`).join(', ')})`
         : '';
-      return `${Math.max(1, Number(item.cantidad) || 1)}x ${String(item.nombre ?? '').trim()}${optionSummary}`;
+      return `${qty}x ${String(item.nombre ?? '').trim()}${optionSummary} (${formatPrice(unit)} c/u = ${formatPrice(lineTotal)})`;
     })
     .filter((name) => !/^\d+x\s*$/.test(name))
     .join(', ');
@@ -72,7 +76,7 @@ export function buildWhatsAppUrl(items, total) {
 export function buildSingleProductWhatsAppUrl(product, quantity = 1, options = {}) {
   if (!product) return null;
   const safeQty = Math.max(1, Math.min(99, Math.floor(Number(quantity) || 1)));
-  const unitPrice = getEffectivePrice(product);
+  const unitPrice = getVariantPrice(product, options);
   return buildWhatsAppUrl(
     [{ nombre: product.nombre, precio: unitPrice, cantidad: safeQty, opciones: options }],
     unitPrice * safeQty

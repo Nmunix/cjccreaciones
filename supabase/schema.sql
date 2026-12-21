@@ -49,6 +49,10 @@ alter table public.productos
 -- Si un atributo/valor no tiene entrada, la UI hace fallback a imagen_url.
 alter table public.productos
   add column if not exists imagenes_atributos jsonb not null default '{}'::jsonb;
+-- Precios por variante/atributo (ej. color de cartulina). Forma: {"Color": {"Dorado": 45, "Plateado": 45}}.
+-- Si una opción no tiene precio definido, la app usa el precio efectivo base del producto.
+alter table public.productos
+  add column if not exists precios_atributos jsonb not null default '{}'::jsonb;
 alter table public.productos
   add column if not exists precio_oferta numeric(12, 2);
 alter table public.productos
@@ -243,3 +247,7 @@ create policy "Admin eliminar promociones"
 -- Documentación de la columna de imágenes por variante:
 comment on column public.productos.imagenes_atributos is
   'Mapa de imágenes por variante. Forma: {"color": {"Negro": "https://...", "Blanco": "https://..."}}. Fallback a imagen_url cuando falte la clave.';
+
+-- Documentación de la columna de precios por variante:
+comment on column public.productos.precios_atributos is
+  'Precios por variante/atributo. Forma: {"Color": {"Dorado": 45, "Plateado": 45}}. Si una opción no tiene precio definido, la app usa el precio efectivo base del producto.';

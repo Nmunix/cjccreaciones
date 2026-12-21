@@ -60,6 +60,11 @@ export default function ProductFormModal({
       ? initialProduct.imagenes_atributos
       : {},
   );
+  const [variantPrices, setVariantPrices] = useState(
+    initialProduct?.precios_atributos && typeof initialProduct.precios_atributos === 'object'
+      ? initialProduct.precios_atributos
+      : {},
+  );
   const [uploadingKey, setUploadingKey] = useState(null);
 
   useEffect(() => {
@@ -137,6 +142,25 @@ export default function ProductFormModal({
     });
   }
 
+  // Precio opcional por variante (RD$). Vacío = usa el precio general del producto.
+  // Solo se guardan entradas válidas; las claves huérfanas se limpian al enviar.
+  function handleVariantPriceChange(key, value, raw) {
+    setVariantPrices((prev) => {
+      const next = { ...prev };
+      const group = { ...(next[key] || {}) };
+      if (raw === '' || raw == null) {
+        delete group[value];
+      } else {
+        const num = Number(raw);
+        if (!Number.isFinite(num) || num < 0) return prev;
+        group[value] = num;
+      }
+      if (Object.keys(group).length === 0) delete next[key];
+      else next[key] = group;
+      return next;
+    });
+  }
+
   async function handleFileChange(event) {
     const file = event.target.files?.[0];
     event.target.value = '';
@@ -177,6 +201,16 @@ export default function ProductFormModal({
       }
     }
 
+    // Solo se guardan precios para opciones que aún existen (limpia huérfanas
+    // de opciones eliminadas) y que tienen un valor numérico válido.
+    const precios_atributos = {};
+    for (const { key, value } of attributePairs) {
+      const price = variantPrices[key]?.[value];
+      if (price != null && Number.isFinite(Number(price))) {
+        (precios_atributos[key] ||= {})[value] = Number(price);
+      }
+    }
+
     const result = await onSave({
       nombre,
       precio,
@@ -186,6 +220,7 @@ export default function ProductFormModal({
       descripcion,
       atributos,
       imagenes_atributos,
+      precios_atributos,
       destacado,
       activo: initialProduct?.activo !== false,
     });
@@ -411,6 +446,19 @@ export default function ProductFormModal({
                             </button>
                           )}
                         </div>
+                        <label className="mt-1.5 flex items-center gap-1.5 text-[11px] text-gray-500">
+                          <span>Precio (RD$, opcional):</span>
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={variantPrices[key]?.[value] ?? ''}
+                            placeholder="general"
+                            onChange={(event) => handleVariantPriceChange(key, value, event.target.value)}
+                            className="w-24 rounded-md border border-gray-200 bg-white px-2 py-1 text-xs tabular-nums text-[#111827] focus:border-brand-lavender focus:outline-none"
+                            aria-label={`Precio opcional para ${key}: ${value}`}
+                          />
+                        </label>
                       </div>
                     </div>
                   );
