@@ -56,6 +56,7 @@
 
 1. **Valor `string` (primitivo no vacío, ej. `{"Marca": "CRUBEC", "Contenido": "60 ml"}`) = Especificación fija:**
    - Solo texto informativo en pantalla (`getFixedSpecs` -> `formatAttributeName(key): value`), sin botones, sin pills, sin dropdown.
+   - Etiquetas de atributos/especificaciones (en `ProductDetailPage` y `ProductDetailModal`): SIN clase CSS `capitalize`. `formatAttributeName` usa solo `charAt(0).toUpperCase() + slice(1)` (respeta `ñ`, `á`, `é`, `í`, `ó`, `ú`); no uses regex `\b\w` ni `capitalize` CSS que producen `"TamañO"`.
    - Nunca pide foto ni precio propio. Nunca aparece en la caja de variantes del admin.
    - Nunca entra en `imagenes_atributos` ni en `precios_atributos`.
    - Nunca entra en `options` de detalle, ni en `opciones` del carrito, ni en paréntesis de atributos del mensaje de WhatsApp.
