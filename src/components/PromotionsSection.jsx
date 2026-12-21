@@ -2,14 +2,15 @@ import { Flame, Tag } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import ProductImage from './ProductImage.jsx';
 import { usePromotions } from '../context/PromotionsContext.jsx';
+import { slugify } from '../utils/categoryUrl.js';
 
 export default function PromotionsSection() {
   const { promotions, isLoading } = usePromotions();
   const navigate = useNavigate();
-  const activePromotions = promotions.filter((promotion) => promotion.activa);
+  const activePromotions = promotions.filter((promotion) => promotion.activa !== false);
 
   function openPromotion(promotion) {
-    const slug = String(promotion.titulo).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const slug = slugify(promotion.titulo);
     navigate(`/promocion/${slug}`);
   }
 

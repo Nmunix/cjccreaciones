@@ -1,57 +1,67 @@
 /**
- * Utilidades para imágenes de variante/atributo de producto.
+ * Utilidades para imágenes de variantes seleccionables de producto.
  *
  * Forma esperada en producto.imagenes_atributos:
- *   { color: { Negro: "https://...", Blanco: "https://..." } }
+ *   { "Color": { "Negro": "https://...", "Blanco": "https://..." } }
  *
- * Si un atributo o valor no tiene entrada, se hace fallback a product.imagen_url.
+ * Regla estricta: solo se consultan imágenes de claves cuyo valor en
+ * producto.atributos es un Array (variante seleccionable) y cuyo valor elegido
+ * pertenece a ese array. Las especificaciones fijas (string) jamás reemplazan la
+ * foto del producto. Si la opción elegida no tiene foto propia, se usa
+ * product.imagen_url.
  */
 
+import { getVariantGroups } from './variants.js';
+
 export function getVariantImage(product, options = {}) {
-  const map = product && product.imagenes_atributos;
-  if (map && typeof map === "object") {
-    const opts = options && typeof options === "object" ? options : {};
-    for (const [key, value] of Object.entries(opts)) {
-      if (value == null || value === "") continue;
+  const map = product?.imagenes_atributos;
+  const opts = options && typeof options === 'object' ? options : {};
+
+  if (map && typeof map === 'object' && !Array.isArray(map)) {
+    for (const { key, values } of getVariantGroups(product?.atributos)) {
+      const rawSelected = opts[key];
+      if (rawSelected == null || rawSelected === '') continue;
+      const selected = String(rawSelected);
+      if (!values.includes(selected)) continue;
+
       const group = map[key];
-      if (group && typeof group === "object" && group[value]) {
-        return group[value];
+      if (group && typeof group === 'object' && !Array.isArray(group)) {
+        const url = group[selected];
+        if (typeof url === 'string' && url.trim()) return url.trim();
       }
     }
   }
-  return (product && product.imagen_url) || "";
+  return (product && product.imagen_url) || '';
 }
 
 export function collectVariantImages(product) {
-  const map = product && product.imagenes_atributos;
+  const map = product?.imagenes_atributos;
   const out = [];
-  if (map && typeof map === "object") {
-    for (const [key, group] of Object.entries(map)) {
-      if (!group || typeof group !== "object") continue;
-      for (const [value, url] of Object.entries(group)) {
-        if (url) out.push({ key, value, url });
-      }
+  if (!map || typeof map !== 'object' || Array.isArray(map)) return out;
+
+  for (const { key, values } of getVariantGroups(product?.atributos)) {
+    const group = map[key];
+    if (!group || typeof group !== 'object' || Array.isArray(group)) continue;
+    for (const value of values) {
+      const url = group[value];
+      if (typeof url === 'string' && url.trim()) out.push({ key, value, url: url.trim() });
     }
   }
   return out;
 }
 
-// Devuelve la clave del atributo que conduce las imágenes de variante: la que
-// tiene entradas en imagenes_atributos y además existe en los atributos del
-// producto. Se prefiere la de más opciones. Retorna null si ninguna aplica.
+// Devuelve la clave del grupo de variante (Array) con más opciones que tenga
+// imágenes configuradas para sus valores válidos. Retorna null si no aplica.
 export function getPrimaryVariantKey(product) {
-  const map = product && product.imagenes_atributos;
-  const attrs = product && product.atributos;
-  if (!map || typeof map !== "object" || !attrs || typeof attrs !== "object") {
-    return null;
-  }
+  const map = product?.imagenes_atributos;
+  if (!map || typeof map !== 'object' || Array.isArray(map)) return null;
+
   let best = null;
-  let bestCount = -1;
-  for (const key of Object.keys(map)) {
-    if (!Object.prototype.hasOwnProperty.call(attrs, key)) continue;
-    const raw = attrs[key];
-    const values = Array.isArray(raw) ? raw : raw == null || raw === '' ? [] : [raw];
-    const count = values.length;
+  let bestCount = 0;
+  for (const { key, values } of getVariantGroups(product?.atributos)) {
+    const group = map[key];
+    if (!group || typeof group !== 'object' || Array.isArray(group)) continue;
+    const count = values.filter((value) => Boolean(group[value])).length;
     if (count > bestCount) {
       bestCount = count;
       best = key;

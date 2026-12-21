@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, MessageCircle, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import ProductCard from '../components/ProductCard.jsx';
@@ -16,6 +16,14 @@ import {
 } from '../utils/format.js';
 import { getVariantImage, collectVariantImages } from '../utils/variantImage.js';
 import { getVariantPrice } from '../utils/variantPrice.js';
+import {
+  formatAttributeName,
+  getDefaultVariantOptions,
+  getFixedSpecs,
+  getImageVariantGroups,
+  getVariantGroups,
+} from '../utils/variants.js';
+import { buildCartKey } from '../hooks/useCart.js';
 import { optimizeCloudinaryUrl } from '../utils/cloudinary.js';
 
 function ProductDetailSkeleton() {
@@ -38,32 +46,23 @@ function ProductDetailSkeleton() {
   );
 }
 
-function formatAttributeName(name) {
-  return String(name).replace(/[_-]+/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
-}
-
 function ProductDetailContent({ product, onAddToCart, cartItems, onUpdateQuantity, onRemoveItem }) {
   const [quantity, setQuantity] = useState(1);
   const attributes = product.atributos && typeof product.atributos === 'object' ? product.atributos : {};
-  const [options, setOptions] = useState(() => Object.fromEntries(Object.entries(attributes).map(([key, value]) => [key, String(Array.isArray(value) ? value[0] ?? '' : value ?? '')])));
+
+  // Solo grupos con valor Array son seleccionables. Los valores string son
+  // especificaciones fijas y viven aparte (fixedSpecs), nunca en `options`.
+  const variantGroups = getVariantGroups(attributes);
+  const imageVariantGroups = getImageVariantGroups(product);
+  const imageVariantKeys = imageVariantGroups.map((group) => group.key);
+  const textVariantGroups = variantGroups.filter((group) => !imageVariantKeys.includes(group.key));
+  const fixedSpecs = getFixedSpecs(attributes);
+  const hasDetailsOrVariants = fixedSpecs.length > 0 || textVariantGroups.length > 0;
+
+  const [options, setOptions] = useState(() => getDefaultVariantOptions(product));
 
   const variantImages = collectVariantImages(product);
   const effectiveImage = getVariantImage(product, options) || product.imagen_url;
-
-  // Variantes con imágenes (arreglos con al menos una foto): miniaturas
-  // visuales estilo Amazon en una sola fila con scroll horizontal.
-  const imageAttributeKeys = Object.keys(attributes).filter((key) => {
-    if (!Array.isArray(attributes[key])) return false; // specs fijas (string) no son variantes
-    const group = product.imagenes_atributos?.[key];
-    return group && typeof group === 'object' && Object.values(group).some((url) => Boolean(url));
-  });
-  // Especificaciones fijas: valor string simple (ej. {"Marca": "CRUBEC"}).
-  const textSpecEntries = Object.entries(attributes).filter(([, raw]) => !Array.isArray(raw));
-  // Variantes seleccionables solo-texto: arreglos sin imágenes configuradas.
-  const textVariantEntries = Object.entries(attributes).filter(
-    ([key, raw]) => Array.isArray(raw) && raw.length > 0 && !imageAttributeKeys.includes(key),
-  );
-  const hasSpecsOrTextVariants = textSpecEntries.length > 0 || textVariantEntries.length > 0;
 
   useEffect(() => {
     const urls = [product.imagen_url, ...variantImages.map((thumb) => thumb.url)];
@@ -79,18 +78,25 @@ function ProductDetailContent({ product, onAddToCart, cartItems, onUpdateQuantit
     document.title = `${product.nombre} — ${STORE_CONFIG.name}`;
   }, [product.nombre]);
 
-  const cartItem = cartItems.find((item) => String(item.id) === String(product.id) && JSON.stringify(item.opciones || {}) === JSON.stringify(options));
+  const selectedCartKey = buildCartKey(product.id, options);
+  const cartItem = cartItems.find(
+    (item) =>
+      String(item.id) === String(product.id) &&
+      (item.cartKey ?? buildCartKey(item.id, item.opciones)) === selectedCartKey,
+  );
   const variantUnitPrice = getVariantPrice(product, options);
   const unitPrice = variantUnitPrice;
   const subtotal = unitPrice * quantity;
   const whatsappUrl = buildSingleProductWhatsAppUrl(product, quantity, options);
   const offerPrice = getValidOffer(product);
   const discountPercent = getDiscountPercent(product);
+  // Solo mostramos oferta/badge cuando el precio mostrado ES el precio de oferta
+  // (evita mostrar "-20%" sobre una variante cuyo precio propio es mayor).
   const showOfferStrike = Boolean(offerPrice) && unitPrice === getEffectivePrice(product);
 
   return (
     <div className="grid min-w-0 grid-cols-1 items-start gap-8 md:grid-cols-2 lg:gap-14">
-      <div className="flex flex-col gap-3">
+      <div className="flex min-w-0 flex-col gap-3">
         <div className="relative aspect-square w-full overflow-hidden rounded-2xl border border-gray-100 bg-[#F9FAFB]">
           <ProductImage
             src={effectiveImage}
@@ -98,45 +104,26 @@ function ProductDetailContent({ product, onAddToCart, cartItems, onUpdateQuantit
             loading="eager"
             iconClassName="h-12 w-12"
           />
-          {offerPrice && <span className="absolute left-4 top-4 rounded-full bg-[#111827] px-3 py-1.5 text-xs font-semibold text-white">-{discountPercent}%</span>}
+          {showOfferStrike && <span className="absolute left-4 top-4 rounded-full bg-[#111827] px-3 py-1.5 text-xs font-semibold text-white">-{discountPercent}%</span>}
         </div>
 
-        {imageAttributeKeys.length > 0 && (
-          <div className="flex flex-col gap-3">
-            {imageAttributeKeys.map((attrKey) => {
-              const values = (Array.isArray(attributes[attrKey]) ? attributes[attrKey] : [attributes[attrKey]])
-                .map(String)
-                .filter((value) => value !== '');
-              const hasOwnImage = (value) => Boolean(product.imagenes_atributos?.[attrKey]?.[value]);
-              const allHaveImages = values.length > 0 && values.every((value) => hasOwnImage(value));
-              // Mostrar la portada (imagen_url) como miniatura solo si alguna
-              // opción no tiene foto propia (evita duplicar una miniatura sin opción).
-              const showCover = !allHaveImages;
-              const coverFallbackValue = values.find((value) => !hasOwnImage(value)) ?? null;
+        {imageVariantGroups.length > 0 && (
+          <div className="flex min-w-0 flex-col gap-3">
+            {imageVariantGroups.map(({ key: attrKey, values }) => {
               const activeValue = options[attrKey];
               return (
-                <div key={attrKey}>
+                <div key={attrKey} className="min-w-0">
                   <p className="mb-1.5 text-xs font-medium text-gray-700">
                     {formatAttributeName(attrKey)}: <span className="text-[#111827]">{activeValue}</span>
                   </p>
-                      <div className="flex flex-nowrap items-center gap-2.5 overflow-x-auto p-1" role="group" aria-label={`Seleccionar ${formatAttributeName(attrKey)}`}>
-                    {showCover && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (coverFallbackValue) setOptions((current) => ({ ...current, [attrKey]: coverFallbackValue }));
-                        }}
-                        title="Imagen principal"
-                        aria-label="Ver imagen principal del producto"
-                        aria-pressed={!hasOwnImage(activeValue)}
-                        className={`h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 transition-all ${!hasOwnImage(activeValue) ? 'border-brand-lavender' : 'border-gray-200 hover:border-brand-lavender/60'}`}
-                      >
-                        <ProductImage src={product.imagen_url} alt="Imagen principal" iconClassName="h-5 w-5" />
-                      </button>
-                    )}
+                  <div
+                    className="flex flex-nowrap items-center gap-2.5 overflow-x-auto pb-1"
+                    role="group"
+                    aria-label={`Seleccionar ${formatAttributeName(attrKey)}`}
+                  >
                     {values.map((value) => {
                       const url = getVariantImage(product, { [attrKey]: value });
-                      const isActive = options[attrKey] === value;
+                      const isActive = activeValue === value;
                       return (
                         <button
                           key={`${attrKey}::${value}`}
@@ -145,7 +132,7 @@ function ProductDetailContent({ product, onAddToCart, cartItems, onUpdateQuantit
                           title={value}
                           aria-label={`${formatAttributeName(attrKey)}: ${value}`}
                           aria-pressed={isActive}
-                          className={`h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 transition-all ${isActive ? 'border-brand-lavender' : 'border-gray-200 hover:border-brand-lavender/60'}`}
+                          className={`h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 transition-all focus-visible:outline-none ${isActive ? 'border-brand-lavender' : 'border-gray-200 hover:border-brand-lavender/60'}`}
                         >
                           <ProductImage src={url} alt={value} iconClassName="h-5 w-5" />
                         </button>
@@ -181,19 +168,18 @@ function ProductDetailContent({ product, onAddToCart, cartItems, onUpdateQuantit
           {product.descripcion?.trim() || 'Sin descripción disponible.'}
         </div>
 
-        {hasSpecsOrTextVariants && (
+        {hasDetailsOrVariants && (
           <section aria-label="Especificaciones y opciones del producto" className="mt-5 space-y-3">
-            {textSpecEntries.length > 0 && (
+            {fixedSpecs.length > 0 && (
               <div className="space-y-1">
-                {textSpecEntries.map(([key, raw]) => (
+                {fixedSpecs.map(({ key, value }) => (
                   <p key={key} className="text-xs text-gray-600">
-                    <span className="font-medium text-[#111827]">{formatAttributeName(key)}:</span> {String(raw)}
+                    <span className="font-medium text-[#111827]">{formatAttributeName(key)}:</span> {value}
                   </p>
                 ))}
               </div>
             )}
-            {textVariantEntries.map(([key, raw]) => {
-              const values = raw.map(String).filter((value) => value !== '');
+            {textVariantGroups.map(({ key, values }) => {
               const label = formatAttributeName(key);
               const activeValue = options[key];
               return (
@@ -201,7 +187,7 @@ function ProductDetailContent({ product, onAddToCart, cartItems, onUpdateQuantit
                   <p className="mb-1.5 text-xs font-medium text-gray-700">
                     {label}: <span className="text-[#111827]">{activeValue}</span>
                   </p>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-2" role="group" aria-label={label}>
                     {values.map((value) => {
                       const isActive = activeValue === value;
                       return (
@@ -279,9 +265,9 @@ function ProductDetailContent({ product, onAddToCart, cartItems, onUpdateQuantit
 
             {cartItem ? (
               <div className="animate-scale-in inline-flex flex-1 items-center justify-between overflow-hidden rounded-lg border border-gray-200 bg-white text-sm font-medium text-[#111827]">
-                <button type="button" onClick={() => cartItem.cantidad <= 1 ? onRemoveItem(cartItem.cartKey) : onUpdateQuantity(cartItem.cartKey, -1)} aria-label={cartItem.cantidad <= 1 ? 'Eliminar del carrito' : 'Restar una unidad'} className="inline-flex h-12 w-12 shrink-0 items-center justify-center hover:bg-gray-50">{cartItem.cantidad <= 1 ? <Trash2 className="h-4 w-4 text-gray-500"/> : <Minus className="h-4 w-4"/>}</button>
+                <button type="button" onClick={() => cartItem.cantidad <= 1 ? onRemoveItem(cartItem.cartKey ?? buildCartKey(cartItem.id, cartItem.opciones)) : onUpdateQuantity(cartItem.cartKey ?? buildCartKey(cartItem.id, cartItem.opciones), -1)} aria-label={cartItem.cantidad <= 1 ? 'Eliminar del carrito' : 'Restar una unidad'} className="inline-flex h-12 w-12 shrink-0 items-center justify-center hover:bg-gray-50">{cartItem.cantidad <= 1 ? <Trash2 className="h-4 w-4 text-gray-500"/> : <Minus className="h-4 w-4"/>}</button>
                 <span className="px-2 text-center">{cartItem.cantidad} en el carrito</span>
-                <button type="button" onClick={() => onUpdateQuantity(cartItem.cartKey, 1)} aria-label="Agregar otra unidad" className="inline-flex h-12 w-12 shrink-0 items-center justify-center bg-[#111827] text-white hover:bg-[#1F2937]"><Plus className="h-4 w-4"/></button>
+                <button type="button" onClick={() => onUpdateQuantity(cartItem.cartKey ?? buildCartKey(cartItem.id, cartItem.opciones), 1)} aria-label="Agregar otra unidad" className="inline-flex h-12 w-12 shrink-0 items-center justify-center bg-[#111827] text-white hover:bg-[#1F2937]"><Plus className="h-4 w-4"/></button>
               </div>
             ) : (
               <button type="button" onClick={() => onAddToCart(product, quantity, options)} className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-[#111827] px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-[#1F2937] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111827] focus-visible:ring-offset-2">
@@ -301,22 +287,15 @@ export default function ProductDetailPage({ onAddToCart, onQuickAdd, cartItems =
   const location = useLocation();
   const navigate = useNavigate();
   const promotionTitle = location.state?.promotionTitle;
-  const { products, adminProducts, isLoading, errorMessage, loadAllProducts, isDemoMode } = useCatalog();
-  const didLoadAllRef = useRef(false);
-  const [isLoadingAllProducts, setIsLoadingAllProducts] = useState(false);
+  const { products, isLoading, errorMessage } = useCatalog();
 
-  // Catálogo COMPLETO (todos los activos). `products` solo trae destacados
-  // (hero) en modo Supabase; el listado completo vive en `adminProducts`,
-  // que se llena con loadAllProducts(). Buscamos aquí para que productos
-  // sin "En hero" también abran su página de detalle.
-  const catalog = adminProducts.length > 0 ? adminProducts : products;
-
-  useEffect(() => {
-    if (isLoading || isDemoMode || didLoadAllRef.current) return;
-    didLoadAllRef.current = true;
-    setIsLoadingAllProducts(true);
-    loadAllProducts().finally(() => setIsLoadingAllProducts(false));
-  }, [isLoading, isDemoMode, loadAllProducts]);
+  // Fuente pública única: `products` ya contiene TODOS los productos activos
+  // (`activo !== false`), sin importar si son destacados del Hero o no. No se
+  // descarga `adminProducts` (que incluye inactivos) en páginas públicas.
+  const catalog = useMemo(
+    () => products.filter((item) => item.activo !== false),
+    [products],
+  );
 
   const product = useMemo(
     () => catalog.find((item) => {
@@ -353,7 +332,7 @@ export default function ProductDetailPage({ onAddToCart, onQuickAdd, cartItems =
         </button>
       </nav>
 
-      {isLoading || isLoadingAllProducts ? (
+      {isLoading ? (
         <ProductDetailSkeleton />
       ) : !product ? (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-gray-100 bg-[#F9FAFB] px-6 py-20 text-center">
