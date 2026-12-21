@@ -1,7 +1,9 @@
+import { Link } from 'react-router';
 import { MessageCircle, Sparkles } from 'lucide-react';
 import ProductImage from './ProductImage.jsx';
 import { useServices } from '../context/ServicesContext.jsx';
 import { formatPrice, buildWhatsAppContactUrl } from '../utils/format.js';
+import { getServicePath } from '../utils/serviceUrl.js';
 
 export default function ServicesSection() {
   const { services: allServices, isLoading } = useServices();
@@ -30,10 +32,15 @@ export default function ServicesSection() {
             const whatsappUrl = buildWhatsAppContactUrl(
               `Hola, quisiera consultar sobre el servicio: ${service.nombre}.`
             );
+            const detailPath = getServicePath(service);
 
             return (
               <article key={service.id} className="group flex h-full flex-col">
-                <div className="aspect-square w-full overflow-hidden rounded-xl border border-gray-100 bg-[#F9FAFB]">
+                <Link
+                  to={detailPath}
+                  aria-label={`Ver servicio: ${service.nombre}`}
+                  className="block aspect-square w-full overflow-hidden rounded-xl border border-gray-100 bg-[#F9FAFB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-lavender focus-visible:ring-offset-2"
+                >
                   {service.imagen_url ? (
                     <ProductImage
                       src={service.imagen_url}
@@ -46,10 +53,17 @@ export default function ServicesSection() {
                       <Sparkles className="h-10 w-10" strokeWidth={1.4} aria-hidden="true" />
                     </div>
                   )}
-                </div>
+                </Link>
 
                 <div className="mt-3 flex flex-1 flex-col">
-                  <h3 className="line-clamp-2 text-sm leading-snug font-medium text-[#111827] sm:text-base">{service.nombre}</h3>
+                  <h3 className="line-clamp-2 text-sm leading-snug font-medium text-[#111827] sm:text-base">
+                    <Link
+                      to={detailPath}
+                      className="transition-colors hover:text-brand-lavender focus-visible:outline-none focus-visible:underline"
+                    >
+                      {service.nombre}
+                    </Link>
+                  </h3>
                   <p className="mt-1.5 line-clamp-2 flex-1 text-xs leading-relaxed text-gray-500 sm:text-sm">
                     {service.descripcion || 'Consulta los detalles de este servicio por WhatsApp.'}
                   </p>

@@ -5,6 +5,11 @@ import { fileURLToPath } from 'node:url';
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const fallbackSiteUrl = 'https://store.cjccreaciones.workers.dev';
 
+// Ruta de la sección de servicios. App.jsx define `/categoria/:slug` y
+// CategoryPage trata `slug === 'servicios'` como la sección de servicios,
+// por lo que `/categoria/servicios` es una ruta válida y alcanzable.
+const servicesSectionPath = '/categoria/servicios';
+
 function parseEnvFile(contents) {
   const values = {};
   for (const line of contents.split(/\r?\n/)) {
@@ -36,7 +41,7 @@ async function loadBuildEnv() {
 function slugify(value) {
   return String(value ?? '')
     .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
@@ -58,7 +63,7 @@ function productPath(product) {
 }
 
 function escapeXml(value) {
-  return String(value).replace(/[<>&'\"]/g, (character) => ({
+  return String(value).replace(/[<>&'"]/g, (character) => ({
     '<': '&lt;',
     '>': '&gt;',
     '&': '&amp;',
@@ -67,10 +72,12 @@ function escapeXml(value) {
   })[character]);
 }
 
-async function fetchProducts(supabaseUrl, apiKey) {
+// Lectura genérica de Supabase con el mismo manejo de fallback que usa fetchProducts.
+// Devuelve [] si no hay credenciales o si la consulta falla, para no romper el build.
+async function fetchSupabaseRows(supabaseUrl, apiKey, table, select) {
   if (!supabaseUrl || !apiKey) return [];
   try {
-    const endpoint = new URL('/rest/v1/productos?select=id,nombre', supabaseUrl);
+    const endpoint = new URL(`/rest/v1/${table}?select=${encodeURIComponent(select)}`, supabaseUrl);
     const response = await fetch(endpoint, {
       headers: {
         apikey: apiKey,
@@ -80,11 +87,54 @@ async function fetchProducts(supabaseUrl, apiKey) {
     });
     if (!response.ok) throw new Error(`Supabase respondió HTTP ${response.status}`);
     const rows = await response.json();
-    return Array.isArray(rows) ? rows.filter((row) => row?.id != null && row?.nombre) : [];
+    return Array.isArray(rows) ? rows : [];
   } catch (error) {
-    console.warn(`No se pudieron consultar productos de Supabase: ${error.message}`);
+    console.warn(`No se pudieron consultar ${table} en Supabase: ${error.message}`);
     return [];
   }
+}
+
+async function fetchProducts(supabaseUrl, apiKey) {
+  const rows = await fetchSupabaseRows(supabaseUrl, apiKey, 'productos', 'id,nombre');
+  return rows.filter((row) => row?.id != null && row?.nombre);
+}
+
+// Servicios activos: misma lógica de lectura/fallback que productos.
+// Un servicio se considera activo cuando `activo` no es false (demo o inexistente => activo).
+async function fetchServices(supabaseUrl, apiKey) {
+  const rows = await fetchSupabaseRows(supabaseUrl, apiKey, 'servicios', 'id,nombre,activo');
+  return rows.filter((row) => row?.id != null && row?.nombre && row?.activo !== false);
+}
+
+// Ruta de detalle de un servicio. App.jsx registra `/servicio/:slug` y
+// ServiceDetailPage resuelve el servicio por id/token, igual que los productos.
+// El slug se genera con las mismas funciones que el front (slugify + token del id).
+function getServiceSlug(service) {
+  const name = slugify(service?.nombre) || 'servicio';
+  return `${name}-${publicToken(service?.id)}`;
+}
+
+function servicePath(service) {
+  if (!service?.id) return null;
+  return `/servicio/${encodeURIComponent(getServiceSlug(service))}`;
+}
+
+function todayIso() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function buildUrlEntry(url, { lastmod, changefreq = 'weekly', priority = 0.5 }) {
+  const lastmodLine = lastmod ? `    <lastmod>${escapeXml(lastmod)}</lastmod>\n` : '';
+  return [
+    '  <url>',
+    `    <loc>${escapeXml(url)}</loc>`,
+    lastmodLine.trimEnd(),
+    `    <changefreq>${escapeXml(changefreq)}</changefreq>`,
+    `    <priority>${escapeXml(String(priority))}</priority>`,
+    '  </url>',
+  ]
+    .filter(Boolean)
+    .join('\n');
 }
 
 async function main() {
@@ -96,18 +146,50 @@ async function main() {
   const supabaseUrl = env.VITE_SUPABASE_URL || env.SUPABASE_URL;
   const apiKey = env.VITE_SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_ANON_KEY ||
     env.SUPABASE_PUBLISHABLE_KEY || env.SUPABASE_ANON_KEY;
-  const products = await fetchProducts(supabaseUrl, apiKey);
-  const urls = new Set([`${site.origin}/`]);
-  for (const product of products) urls.add(`${site.origin}${productPath(product)}`);
 
-  const entries = [...urls]
-    .map((url) => `  <url><loc>${escapeXml(url)}</loc></url>`)
-    .join('\n');
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries}\n</urlset>\n`;
+  const lastmod = todayIso();
+  const products = await fetchProducts(supabaseUrl, apiKey);
+  const services = await fetchServices(supabaseUrl, apiKey);
+
+  // url -> { changefreq, priority }
+  const entries = new Map();
+  entries.set(`${site.origin}/`, { changefreq: 'daily', priority: 1.0 });
+
+  for (const product of products) {
+    entries.set(`${site.origin}${productPath(product)}`, { changefreq: 'weekly', priority: 0.8 });
+  }
+
+  // Sección principal de servicios (ruta válida: /categoria/servicios).
+  entries.set(`${site.origin}${servicesSectionPath}`, { changefreq: 'weekly', priority: 0.7 });
+
+  // URLs de detalle por servicio SOLO si existe una ruta de detalle (hoy: no).
+  let servicesWithDetail = 0;
+  for (const service of services) {
+    const path = servicePath(service);
+    if (path) {
+      entries.set(`${site.origin}${path}`, { changefreq: 'monthly', priority: 0.6 });
+      servicesWithDetail += 1;
+    }
+  }
+
+  const xml = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    [...entries.entries()]
+      .map(([url, meta]) => buildUrlEntry(url, { ...meta, lastmod }))
+      .join('\n'),
+    '</urlset>',
+    '',
+  ].join('\n');
+
   const publicPath = path.join(projectRoot, 'public', 'sitemap.xml');
   await mkdir(path.dirname(publicPath), { recursive: true });
   await writeFile(publicPath, xml, 'utf8');
-  console.log(`Sitemap generado: ${urls.size} URL(s) en public/sitemap.xml`);
+  console.log(
+    `Sitemap generado: ${entries.size} URL(s) en public/sitemap.xml ` +
+      `(${products.length} productos, ${services.length} servicios activos consultados, ` +
+      `${servicesWithDetail} con ruta de detalle).`
+  );
 }
 
 main().catch((error) => {

@@ -9,6 +9,7 @@ import { PromotionsProvider } from './context/PromotionsContext.jsx';
 import { useCart } from './hooks/useCart.js';
 import CatalogPage from './pages/CatalogPage.jsx';
 const ProductDetailPage = lazy(() => import('./pages/ProductDetailPage.jsx'));
+const ServiceDetailPage = lazy(() => import('./pages/ServiceDetailPage.jsx'));
 const CategoryPage = lazy(() => import('./pages/CategoryPage.jsx'));
 const PromotionPage = lazy(() => import('./pages/PromotionPage.jsx'));
 const SearchResultsPage = lazy(() => import('./pages/SearchResultsPage.jsx'));
@@ -114,6 +115,20 @@ export default function App() {
                   onUpdateQuantity={updateQuantity}
                   onRemoveItem={removeItem}
                 />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/servicio/:slug"
+            element={
+              <Suspense
+                fallback={
+                  <main className="mx-auto flex w-full max-w-6xl flex-1 items-center justify-center px-4 py-20">
+                    <p className="text-sm text-gray-500">Cargando servicio...</p>
+                  </main>
+                }
+              >
+                <ServiceDetailPage />
               </Suspense>
             }
           />
