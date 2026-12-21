@@ -150,8 +150,10 @@ export function cleanVariantPrices(atributos, precios) {
   return result;
 }
 
+// Etiqueta en español respetando ñ y tildes: solo sube a mayúscula la primera
+// letra y conserva el resto tal cual viene en el JSON. Nunca usar CSS `capitalize`
+// ni regex `\b\w` (tratan la `ñ`/tildes como límite de palabra: "Tamaño" -> "TamañO").
 export function formatAttributeName(name) {
-  return String(name ?? '')
-    .replace(/[_-]+/g, ' ')
-    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+  const text = String(name ?? '');
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : '';
 }

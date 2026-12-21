@@ -56,6 +56,7 @@
 
 1. **Valor `string` (primitivo no vacío, ej. `{"Marca": "CRUBEC", "Contenido": "60 ml"}`) = Especificación fija:**
    - Solo texto informativo en pantalla (`getFixedSpecs` -> `formatAttributeName(key): value`), sin botones, sin pills, sin dropdown.
+   - Etiquetas de atributos/especificaciones (en `ProductDetailPage` y `ProductDetailModal`): SIN clase CSS `capitalize`. `formatAttributeName` usa solo `charAt(0).toUpperCase() + slice(1)` (respeta `ñ`, `á`, `é`, `í`, `ó`, `ú`); no uses regex `\b\w` ni `capitalize` CSS que producen `"TamañO"`.
    - Nunca pide foto ni precio propio. Nunca aparece en la caja de variantes del admin.
    - Nunca entra en `imagenes_atributos` ni en `precios_atributos`.
    - Nunca entra en `options` de detalle, ni en `opciones` del carrito, ni en paréntesis de atributos del mensaje de WhatsApp.
@@ -90,8 +91,23 @@
 3. **Render y totales:**
    - En `CartDrawer.jsx` el `<li>` usa **`key={item.cartKey ?? item.id}`** (nunca `key={item.id}`, que se repite entre variantes). `onUpdateQuantity`/`onRemoveItem` reciben `item.cartKey`.
    - `totalPrice` del carrito = suma de `item.precio * item.cantidad`. `CartDrawer` lo formatea con `formatPrice(totalPrice)` y pasa los mismos `items` a `buildWhatsAppUrl`.
-   - `buildWhatsAppMessage(items)` en `format.js` **calcula el total sumando las líneas** (`qty * unitPrice` con el `precio` unitario de cada ítem) para que el `*Total*` del mensaje coincida exactamente con el total del carrito y con las líneas mostradas (`qtyx nombre (Variante: val) (RD$X c/u = RD$Y)`).
-   - `buildSingleProductWhatsAppUrl(product, quantity, options)` filtra `options` a variantes Array válidas elegidas (`withDefaults: false`) y usa `getVariantPrice` para `precio` unitario y `total`. Las tarjetas/Hero que llaman sin `options` muestran precio base efectivo y mensaje con ese mismo precio.
+   - `buildWhatsAppMessage(items)` en `format.js` **calcula el total sumando las líneas** (`qty * unitPrice` con el `precio` unitario de cada ítem) para que el `*Total: ...*` del mensaje coincida exactamente con el total del carrito. **Nunca vuelvas al párrafo único con `(qtyx nombre ...)` entre paréntesis.**
+   - **Formato obligatorio multilínea de WhatsApp** (`\n` en el texto; `encodeURIComponent` en `buildWhatsAppContactUrl` los codifica como `%0A`):
+     ```text
+     Hola, me gustaría realizar el siguiente pedido:
+
+     • *1x* Cartulina (Color: Azul) — RD$20.00
+     • *2x* Cartulina (Color: Blanco) — RD$30.00 (RD$15.00 c/u)
+     • *1x* Silicona Líquida 30ml — RD$35.00
+
+     *Total: RD$85.00*
+
+     ¡Gracias!
+     ```
+     - Cada ítem en su propia línea empezando con `• *${qty}x* ${nombre}`. Si tiene variantes elegidas (`item.opciones`, solo Arrays válidos, nunca specs string) van entre paréntesis tras un espacio: ` (Color: Azul)` (varios grupos separados por `, `).
+     - Después va ` — ${formatPrice(lineTotal)}` (em dash `—`, subtotal `unit * qty`) y, **solo si `qty > 1`**, ` (${formatPrice(unit)} c/u)` al final. Para `qty === 1` NO se añade `(c/u)` ni paréntesis vacíos de variantes.
+     - Línea en blanco (`\n`) tras el saludo antes de la primera viñeta (saludo + `\n\n` + ítems), ítems unidos por `\n`, línea en blanco antes de `*Total: ${formatPrice(total)}*` (negrita cubre `Total:` y el monto formateado con `formatPrice`, p. ej. `RD$85.00` sin espacio extra) y cierre con `¡Gracias!`.
+   - `buildSingleProductWhatsAppUrl(product, quantity, options)` filtra `options` a variantes Array válidas elegidas (`withDefaults: false`) y usa `getVariantPrice` para el precio unitario; reutiliza `buildWhatsAppUrl`/`buildWhatsAppMessage` con una única línea (`precio` = precio unitario, `cantidad` = cantidad), por lo que comparte exactamente el mismo formato limpio multilínea y codificación `%0A`. Las tarjetas/Hero que llaman sin `options` muestran precio base efectivo y mensaje con ese mismo precio.
 
 ### 3.4 Sitemap (`scripts/generate-sitemap.js` y `public/robots.txt`)
 
