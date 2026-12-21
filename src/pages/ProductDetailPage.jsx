@@ -111,7 +111,7 @@ function ProductDetailContent({ product, onAddToCart, cartItems, onUpdateQuantit
                   <p className="mb-1.5 text-xs font-medium text-gray-700">
                     {formatAttributeName(attrKey)}: <span className="text-[#111827]">{activeValue}</span>
                   </p>
-                  <div className="flex flex-wrap items-center gap-2" role="group" aria-label={`Seleccionar ${formatAttributeName(attrKey)}`}>
+                      <div className="flex flex-nowrap items-center gap-2.5 overflow-x-auto p-1" role="group" aria-label={`Seleccionar ${formatAttributeName(attrKey)}`}>
                     {showCover && (
                       <button
                         type="button"
@@ -121,7 +121,7 @@ function ProductDetailContent({ product, onAddToCart, cartItems, onUpdateQuantit
                         title="Imagen principal"
                         aria-label="Ver imagen principal del producto"
                         aria-pressed={!hasOwnImage(activeValue)}
-                        className={`h-16 w-16 shrink-0 overflow-hidden rounded-lg border transition-all ${!hasOwnImage(activeValue) ? 'border-brand-lavender ring-2 ring-brand-lavender ring-offset-1 bg-brand-lavender-soft/40' : 'border-gray-200 hover:border-brand-lavender/60'}`}
+                        className={`h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 transition-all ${!hasOwnImage(activeValue) ? 'border-brand-lavender' : 'border-gray-200 hover:border-brand-lavender/60'}`}
                       >
                         <ProductImage src={product.imagen_url} alt="Imagen principal" iconClassName="h-5 w-5" />
                       </button>
@@ -137,7 +137,7 @@ function ProductDetailContent({ product, onAddToCart, cartItems, onUpdateQuantit
                           title={value}
                           aria-label={`${formatAttributeName(attrKey)}: ${value}`}
                           aria-pressed={isActive}
-                          className={`h-16 w-16 shrink-0 overflow-hidden rounded-lg border transition-all ${isActive ? 'border-brand-lavender ring-2 ring-brand-lavender ring-offset-1 bg-brand-lavender-soft/40' : 'border-gray-200 hover:border-brand-lavender/60'}`}
+                          className={`h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 transition-all ${isActive ? 'border-brand-lavender' : 'border-gray-200 hover:border-brand-lavender/60'}`}
                         >
                           <ProductImage src={url} alt={value} iconClassName="h-5 w-5" />
                         </button>
