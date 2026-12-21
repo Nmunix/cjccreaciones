@@ -3,7 +3,6 @@ import { ArrowLeft, MessageCircle, Minus, Plus, ShoppingBag, Trash2 } from 'luci
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import ProductCard from '../components/ProductCard.jsx';
 import ProductImage from '../components/ProductImage.jsx';
-import SelectDropdown from '../components/SelectDropdown.jsx';
 import { STORE_CONFIG } from '../config/store.js';
 import { useCatalog } from '../context/CatalogContext.jsx';
 import { getProductPath, getProductSlug, getProductPublicToken } from '../utils/productUrl.js';
@@ -51,15 +50,20 @@ function ProductDetailContent({ product, onAddToCart, cartItems, onUpdateQuantit
   const variantImages = collectVariantImages(product);
   const effectiveImage = getVariantImage(product, options) || product.imagen_url;
 
-  // Atributos que tienen imágenes configuradas: se oculta su dropdown y se
-  // muestran miniaturas visuales como selector principal (estilo Amazon).
+  // Variantes con imágenes (arreglos con al menos una foto): miniaturas
+  // visuales estilo Amazon en una sola fila con scroll horizontal.
   const imageAttributeKeys = Object.keys(attributes).filter((key) => {
+    if (!Array.isArray(attributes[key])) return false; // specs fijas (string) no son variantes
     const group = product.imagenes_atributos?.[key];
     return group && typeof group === 'object' && Object.values(group).some((url) => Boolean(url));
   });
-  const hasNonImageAttributes = Object.keys(attributes).some(
-    (key) => !imageAttributeKeys.includes(key),
+  // Especificaciones fijas: valor string simple (ej. {"Marca": "CRUBEC"}).
+  const textSpecEntries = Object.entries(attributes).filter(([, raw]) => !Array.isArray(raw));
+  // Variantes seleccionables solo-texto: arreglos sin imágenes configuradas.
+  const textVariantEntries = Object.entries(attributes).filter(
+    ([key, raw]) => Array.isArray(raw) && raw.length > 0 && !imageAttributeKeys.includes(key),
   );
+  const hasSpecsOrTextVariants = textSpecEntries.length > 0 || textVariantEntries.length > 0;
 
   useEffect(() => {
     const urls = [product.imagen_url, ...variantImages.map((thumb) => thumb.url)];
@@ -177,17 +181,48 @@ function ProductDetailContent({ product, onAddToCart, cartItems, onUpdateQuantit
           {product.descripcion?.trim() || 'Sin descripción disponible.'}
         </div>
 
-        {hasNonImageAttributes && (
-          <section aria-label="Atributos y opciones del producto" className="mt-5 space-y-3">
-            <h2 className="text-sm font-semibold text-[#111827]">Detalles y opciones</h2>
-            {Object.entries(attributes).map(([key, rawValue]) => {
-              if (imageAttributeKeys.includes(key)) return null;
-              const values = Array.isArray(rawValue) ? rawValue : [rawValue];
+        {hasSpecsOrTextVariants && (
+          <section aria-label="Especificaciones y opciones del producto" className="mt-5 space-y-3">
+            {textSpecEntries.length > 0 && (
+              <div className="space-y-1">
+                {textSpecEntries.map(([key, raw]) => (
+                  <p key={key} className="text-xs text-gray-600">
+                    <span className="font-medium text-[#111827]">{formatAttributeName(key)}:</span> {String(raw)}
+                  </p>
+                ))}
+              </div>
+            )}
+            {textVariantEntries.map(([key, raw]) => {
+              const values = raw.map(String).filter((value) => value !== '');
               const label = formatAttributeName(key);
-              if (Array.isArray(rawValue) && values.length > 1) {
-                return <label key={key} className="block text-xs font-medium text-gray-600">{label}<SelectDropdown id={`product-option-${key}`} label={label} options={values.map((value) => ({ value: String(value), label: String(value) }))} value={options[key] ?? String(values[0])} onChange={(value) => setOptions((current) => ({ ...current, [key]: value }))} className="mt-1.5 w-full" /></label>;
-              }
-              return <p key={key} className="text-xs text-gray-600"><span className="font-medium text-[#111827]">{label}:</span> {String(values[0])}</p>;
+              const activeValue = options[key];
+              return (
+                <div key={key}>
+                  <p className="mb-1.5 text-xs font-medium text-gray-700">
+                    {label}: <span className="text-[#111827]">{activeValue}</span>
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {values.map((value) => {
+                      const isActive = activeValue === value;
+                      return (
+                        <button
+                          key={`${key}::${value}`}
+                          type="button"
+                          onClick={() => setOptions((current) => ({ ...current, [key]: value }))}
+                          aria-pressed={isActive}
+                          className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                            isActive
+                              ? 'border-brand-lavender bg-brand-lavender-soft text-[#111827]'
+                              : 'border-gray-200 bg-white text-gray-700 hover:border-brand-lavender/60'
+                          }`}
+                        >
+                          {value}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
             })}
           </section>
         )}
@@ -266,9 +301,15 @@ export default function ProductDetailPage({ onAddToCart, onQuickAdd, cartItems =
   const location = useLocation();
   const navigate = useNavigate();
   const promotionTitle = location.state?.promotionTitle;
-  const { products, isLoading, errorMessage, loadAllProducts, isDemoMode } = useCatalog();
+  const { products, adminProducts, isLoading, errorMessage, loadAllProducts, isDemoMode } = useCatalog();
   const didLoadAllRef = useRef(false);
   const [isLoadingAllProducts, setIsLoadingAllProducts] = useState(false);
+
+  // Catálogo COMPLETO (todos los activos). `products` solo trae destacados
+  // (hero) en modo Supabase; el listado completo vive en `adminProducts`,
+  // que se llena con loadAllProducts(). Buscamos aquí para que productos
+  // sin "En hero" también abran su página de detalle.
+  const catalog = adminProducts.length > 0 ? adminProducts : products;
 
   useEffect(() => {
     if (isLoading || isDemoMode || didLoadAllRef.current) return;
@@ -278,7 +319,7 @@ export default function ProductDetailPage({ onAddToCart, onQuickAdd, cartItems =
   }, [isLoading, isDemoMode, loadAllProducts]);
 
   const product = useMemo(
-    () => products.find((item) => {
+    () => catalog.find((item) => {
       if (item.activo === false) return false;
       const token = getProductPublicToken(item.id);
       return (
@@ -287,12 +328,12 @@ export default function ProductDetailPage({ onAddToCart, onQuickAdd, cartItems =
         String(slug).endsWith(`-${token}`)
       );
     }),
-    [products, slug]
+    [catalog, slug]
   );
 
   const relatedProducts = useMemo(
-    () => getProductRecommendations(product, products, 4),
-    [products, product]
+    () => getProductRecommendations(product, catalog, 4),
+    [catalog, product]
   );
 
   if (product && slug !== getProductSlug(product)) {
