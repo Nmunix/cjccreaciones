@@ -64,7 +64,16 @@ export default defineConfig({
         );
         html.source = htmlStr;
 
-        for (const [name] of cssEntries) delete bundle[name];
+        // NOTE: do NOT delete the .css assets from the bundle. Vite code-splits
+        // CSS per async chunk (e.g. the lazy `/admin` AdminPage chunk), and those
+        // chunks still <link rel="stylesheet"> their CSS at runtime. If we remove
+        // the file here, that request 404s and Cloudflare's SPA fallback returns
+        // index.html (text/html), triggering
+        //   "Refused to apply style … MIME type ('text/html') is not a supported
+        //    stylesheet MIME type".
+        // Inlining into <head> removes the *render-blocking* initial request; the
+        // real .css files stay in dist/assets/ so async chunks can load them with
+        // the correct text/css MIME type.
       },
     },
   ],
