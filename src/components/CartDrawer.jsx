@@ -98,7 +98,7 @@ export default function CartDrawer({
                 const productPath = getProductPath(item);
 
                 return (
-                  <li key={item.id} className="flex gap-4 py-5">
+                  <li key={item.cartKey ?? item.id} className="flex gap-4 py-5">
                     <Link
                       to={productPath}
                       onClick={onClose}

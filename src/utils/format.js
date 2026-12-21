@@ -1,21 +1,8 @@
 import { STORE_CONFIG } from '../config/store.js';
 import { getVariantPrice } from './variantPrice.js';
+import { resolveVariantOptions } from './variants.js';
 
-export function getValidOffer(product) {
-  const price = Number(product?.precio);
-  const offer = Number(product?.precio_oferta);
-  return Number.isFinite(offer) && offer > 0 && Number.isFinite(price) && offer < price ? offer : null;
-}
-
-export function getEffectivePrice(product) {
-  return getValidOffer(product) ?? (Number(product?.precio) || 0);
-}
-
-export function getDiscountPercent(product) {
-  const offer = getValidOffer(product);
-  const price = Number(product?.precio);
-  return offer ? Math.round((1 - offer / price) * 100) : 0;
-}
+export { getValidOffer, getEffectivePrice, getDiscountPercent } from './price.js';
 
 export function formatPrice(amount) {
   const numeric = Number(amount);
@@ -41,25 +28,41 @@ export function sanitizePhoneNumber(rawPhone) {
   return String(rawPhone ?? '').replace(/\D/g, '');
 }
 
-export function buildWhatsAppMessage(items, total) {
-  const products = items
-    .map((item) => {
-      const qty = Math.max(1, Number(item.cantidad) || 1);
-      const unit = Number(item.precio) || 0;
-      const lineTotal = unit * qty;
-      const optionSummary = item.opciones && Object.keys(item.opciones).length
-        ? ` (${Object.entries(item.opciones).map(([key, value]) => `${key}: ${value}`).join(', ')})`
-        : '';
-      return `${qty}x ${String(item.nombre ?? '').trim()}${optionSummary} (${formatPrice(unit)} c/u = ${formatPrice(lineTotal)})`;
-    })
-    .filter((name) => !/^\d+x\s*$/.test(name))
-    .join(', ');
+// Construye el pedido a partir de las líneas recibidas. El total se calcula
+// sumando exactamente los precios unitarios * cantidad de cada línea para que
+// coincida con el subtotal/total mostrado en el carrito.
+export function buildWhatsAppMessage(items) {
+  const list = Array.isArray(items) ? items : [];
+  const validItems = list.filter(
+    (item) => item && String(item.nombre ?? '').trim(),
+  );
+
+  let computedTotal = 0;
+  const lines = validItems.map((item) => {
+    const qty = Math.max(1, Math.floor(Number(item.cantidad) || 1));
+    const unit = Number(item.precio) || 0;
+    const lineTotal = unit * qty;
+    computedTotal += lineTotal;
+
+    const options =
+      item.opciones && typeof item.opciones === 'object' && !Array.isArray(item.opciones)
+        ? Object.entries(item.opciones).filter(
+            ([, value]) => value != null && String(value).trim() !== '',
+          )
+        : [];
+    const optionSummary = options.length
+      ? ` (${options.map(([key, value]) => `${key}: ${String(value).trim()}`).join(', ')})`
+      : '';
+
+    return `${qty}x ${String(item.nombre).trim()}${optionSummary} (${formatPrice(unit)} c/u = ${formatPrice(lineTotal)})`;
+  });
+
   const formattedTotal = new Intl.NumberFormat(STORE_CONFIG.locale, {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  }).format(Number(total) || 0);
+  }).format(computedTotal);
 
-  return `Hola, me gustaría realizar el siguiente pedido (${products}). *Total*: ${STORE_CONFIG.currencySymbol} ${formattedTotal} ¡Gracias!`;
+  return `Hola, me gustaría realizar el siguiente pedido (${lines.join(', ')}). *Total*: ${STORE_CONFIG.currencySymbol} ${formattedTotal} ¡Gracias!`;
 }
 
 export function buildWhatsAppContactUrl(message) {
@@ -68,17 +71,22 @@ export function buildWhatsAppContactUrl(message) {
   return `https://wa.me/${phone}?text=${encodeURIComponent(String(message).trim())}`;
 }
 
-export function buildWhatsAppUrl(items, total) {
+// Acepta el 2.º argumento opcional `total` por compatibilidad de llamadas
+// existentes, pero el mensaje siempre calcula su total sumando las líneas.
+export function buildWhatsAppUrl(items) {
   if (!Array.isArray(items) || items.length === 0) return null;
-  return buildWhatsAppContactUrl(buildWhatsAppMessage(items, total));
+  return buildWhatsAppContactUrl(buildWhatsAppMessage(items));
 }
 
+// Compra directa por WhatsApp: aplica el precio de la variante elegida y solo
+// incluye en el mensaje variantes Array válidas (nunca especificaciones string).
 export function buildSingleProductWhatsAppUrl(product, quantity = 1, options = {}) {
   if (!product) return null;
   const safeQty = Math.max(1, Math.min(99, Math.floor(Number(quantity) || 1)));
-  const unitPrice = getVariantPrice(product, options);
+  const cleanOptions = resolveVariantOptions(product, options, { withDefaults: false });
+  const unitPrice = getVariantPrice(product, cleanOptions);
   return buildWhatsAppUrl(
-    [{ nombre: product.nombre, precio: unitPrice, cantidad: safeQty, opciones: options }],
-    unitPrice * safeQty
+    [{ nombre: product.nombre, precio: unitPrice, cantidad: safeQty, opciones: cleanOptions }],
+    unitPrice * safeQty,
   );
 }

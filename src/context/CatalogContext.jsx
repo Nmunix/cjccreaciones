@@ -8,7 +8,13 @@ import {
 } from "react";
 import { DEMO_CATEGORIES, DEMO_PRODUCTS } from "../data/demoProducts.js";
 import { isSupabaseConfigured, supabase } from "../lib/supabase.js";
-import { normalizeText } from "../utils/format.js";
+import { getValidOffer, normalizeText } from "../utils/format.js";
+import { slugifyCategory } from "../utils/categoryUrl.js";
+import {
+  cleanVariantImages,
+  cleanVariantPrices,
+  normalizeAttributes,
+} from "../utils/variants.js";
 
 const DEMO_PRODUCTS_KEY = "cjc_demo_products_v1";
 const DEMO_CATEGORIES_KEY = "cjc_demo_categories_v1";
@@ -18,17 +24,9 @@ const CLOUDINARY_UPLOAD_PRESET =
   import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET?.trim();
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const MAX_DEMO_IMAGE_BYTES = 450 * 1024;
+const PRODUCT_PAGE_SIZE = 1000;
 
 const CatalogContext = createContext(null);
-
-function slugifyCategory(value) {
-  return String(value ?? "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
-}
 
 function sortByNombre(list) {
   return [...list].sort((a, b) =>
@@ -68,38 +66,34 @@ function dropProductCols(missing) {
     .join(", ");
 }
 
-// Ejecuta una consulta de productos tolerando columnas faltantes
-// (atributos, destacado, imagenes_atributos, precios_atributos) para mantener
-// retrocompatibilidad antes de ejecutar la migración en Supabase.
+// Columnas opcionales toleradas si aún no existe la migración. El orden es
+// importante: precios_atributos e imagenes_atributos se prueban ANTES que
+// "atributos" porque ambas contienen la subcadena "atributos".
+const OPTIONAL_PRODUCT_COLUMNS = [
+  "precios_atributos",
+  "imagenes_atributos",
+  "precio_oferta",
+  "atributos",
+  "destacado",
+  "activo",
+];
+
+// Ejecuta una consulta de productos tolerando columnas faltantes para mantener
+// retrocompatibilidad antes de ejecutar la migración completa en Supabase.
 async function runProductSelect(buildQuery, hooks = {}) {
   let result = await buildQuery(PRODUCT_COLS_FULL, new Set());
   const missing = new Set();
-  for (let attempt = 0; attempt < 5 && result.error; attempt += 1) {
-    let column = null;
-    // precios_atributos se chequea ANTES que atributos: el nombre de columna
-    // "precios_atributos" contiene a "atributos" como subcadena, por lo que un
-    // error de la primera no debe interpretarse erróneamente como de la segunda.
-    if (
-      isMissingColumnError(result.error, "precios_atributos") &&
-      !missing.has("precios_atributos")
-    )
-      column = "precios_atributos";
-    else if (
-      isMissingColumnError(result.error, "imagenes_atributos") &&
-      !missing.has("imagenes_atributos")
-    )
-      column = "imagenes_atributos";
-    else if (
-      isMissingColumnError(result.error, "atributos") &&
-      !missing.has("atributos")
-    )
-      column = "atributos";
-    else if (
-      isMissingColumnError(result.error, "destacado") &&
-      !missing.has("destacado")
-    )
-      column = "destacado";
-    else break;
+  for (
+    let attempt = 0;
+    attempt < OPTIONAL_PRODUCT_COLUMNS.length && result.error;
+    attempt += 1
+  ) {
+    const column = OPTIONAL_PRODUCT_COLUMNS.find(
+      (candidate) =>
+        !missing.has(candidate) &&
+        isMissingColumnError(result.error, candidate),
+    );
+    if (!column) break;
     missing.add(column);
     if (column === "imagenes_atributos") hooks.onMissingImagenesAtributos?.();
     if (column === "destacado") hooks.onMissingDestacado?.();
@@ -109,6 +103,7 @@ async function runProductSelect(buildQuery, hooks = {}) {
 }
 
 function normalizeProductRow(row) {
+  const atributos = normalizeAttributes(row?.atributos);
   return {
     id: row.id,
     nombre: String(row.nombre ?? "").trim(),
@@ -122,25 +117,37 @@ function normalizeProductRow(row) {
     imagen_url: row.imagen_url ? String(row.imagen_url).trim() : "",
     destacado: Boolean(row.destacado),
     activo: row.activo !== false,
-    atributos:
-      row.atributos && typeof row.atributos === "object" ? row.atributos : {},
-    imagenes_atributos:
-      row.imagenes_atributos && typeof row.imagenes_atributos === "object"
-        ? row.imagenes_atributos
-        : {},
-    precios_atributos:
-      row.precios_atributos && typeof row.precios_atributos === "object"
-        ? row.precios_atributos
-        : {},
+    atributos,
+    imagenes_atributos: cleanVariantImages(
+      atributos,
+      row?.imagenes_atributos,
+    ),
+    precios_atributos: cleanVariantPrices(
+      atributos,
+      row?.precios_atributos,
+    ),
   };
 }
 
 function isMissingColumnError(error, columnName) {
   const msg = String(error?.message ?? "").toLowerCase();
+  if (!msg.includes(columnName.toLowerCase())) return false;
   return (
     error?.code === "42703" ||
     error?.code === "PGRST204" ||
-    msg.includes(columnName.toLowerCase())
+    msg.includes("column") ||
+    msg.includes("schema cache")
+  );
+}
+
+function upsertProductById(list, item) {
+  const exists = list.some((current) => String(current.id) === String(item.id));
+  return sortByNombre(
+    exists
+      ? list.map((current) =>
+          String(current.id) === String(item.id) ? item : current,
+        )
+      : [...list, item],
   );
 }
 
@@ -188,7 +195,12 @@ export function CatalogProvider({ children }) {
     [],
   );
 
-  const [products, setProducts] = useState(initialDemoProducts);
+  // Catálogo público completo: TODOS los productos activos (`activo !== false`),
+  // estén o no marcados como destacados del Hero (`destacado`).
+  const [products, setProducts] = useState(() =>
+    initialDemoProducts.filter((item) => item.activo !== false),
+  );
+  // Solo panel Admin: incluye activos e inactivos.
   const [adminProducts, setAdminProducts] = useState(initialDemoProducts);
   const [categories, setCategories] = useState(() =>
     isSupabaseConfigured
@@ -214,23 +226,40 @@ export function CatalogProvider({ children }) {
       let missingDestacado = false;
       let missingCategoriasTable = false;
 
-      let productsRes = await runProductSelect(
-        (cols, missing) => {
-          let query = supabase
-            .from("productos")
-            .select(cols)
-            .eq("activo", true);
-          if (!missing.has("destacado")) query = query.eq("destacado", true);
-          return query.order("nombre").limit(24);
-        },
-        { onMissingDestacado: () => { missingDestacado = true; } },
-      );
+      // Carga TODO el catálogo público activo (sin filtrar por `destacado` y sin
+      // cortar en 24). Filtramos `activo !== false` en JS para respetar esa regla
+      // exacta y tolerar valores null o la columna `activo` faltante.
+      const allRows = [];
+      let productsError = null;
+      for (let from = 0; ; from += PRODUCT_PAGE_SIZE) {
+        const pageRes = await runProductSelect(
+          (cols) =>
+            supabase
+              .from("productos")
+              .select(cols)
+              .order("nombre")
+              .order("id")
+              .range(from, from + PRODUCT_PAGE_SIZE - 1),
+          {
+            onMissingDestacado: () => {
+              missingDestacado = true;
+            },
+          },
+        );
+        if (pageRes.error) {
+          productsError = pageRes.error;
+          break;
+        }
+        const batch = pageRes.data ?? [];
+        allRows.push(...batch);
+        if (batch.length < PRODUCT_PAGE_SIZE) break;
+      }
 
       if (cancelled) return;
 
-      if (productsRes.error) {
+      if (productsError) {
         setErrorMessage(
-          "No pudimos cargar el catálogo destacado desde Supabase. Verifica la conexión y las políticas de lectura.",
+          "No pudimos cargar el catálogo de productos desde Supabase. Verifica la conexión y las políticas de lectura.",
         );
         setProducts([]);
         setCategories([]);
@@ -240,7 +269,9 @@ export function CatalogProvider({ children }) {
       }
 
       const loadedProducts = sortByNombre(
-        (productsRes.data ?? []).map(normalizeProductRow),
+        allRows
+          .map(normalizeProductRow)
+          .filter((product) => product.activo !== false),
       );
 
       let categoriesRes = await supabase
@@ -306,184 +337,118 @@ export function CatalogProvider({ children }) {
 
   const loadAllProducts = useCallback(async () => {
     if (!isSupabaseConfigured || !supabase) {
-      setAdminProducts(products);
-      return { data: products, error: null };
+      const localAll = sortByNombre(adminProducts);
+      return { data: localAll, error: null };
     }
 
     setIsAdminLoading(true);
     try {
-      let response = await runProductSelect((cols) =>
-        supabase.from("productos").select(cols).order("nombre"),
-      );
+      const allRows = [];
+      for (let from = 0; ; from += PRODUCT_PAGE_SIZE) {
+        const response = await runProductSelect((cols) =>
+          supabase
+            .from("productos")
+            .select(cols)
+            .order("nombre")
+            .order("id")
+            .range(from, from + PRODUCT_PAGE_SIZE - 1),
+        );
 
-      if (response.error) return { data: [], error: response.error.message };
-      const data = sortByNombre((response.data ?? []).map(normalizeProductRow));
+        if (response.error) {
+          return { data: [], error: response.error.message };
+        }
+        const batch = response.data ?? [];
+        allRows.push(...batch);
+        if (batch.length < PRODUCT_PAGE_SIZE) break;
+      }
+
+      const data = sortByNombre(allRows.map(normalizeProductRow));
       setAdminProducts(data);
+      setProducts(
+        sortByNombre(data.filter((item) => item.activo !== false)),
+      );
       return { data, error: null };
     } finally {
       setIsAdminLoading(false);
     }
-  }, [products]);
+  }, [adminProducts]);
 
+  // Los métodos públicos se resuelven sobre `products` (fuente única de TODOS
+  // los activos), por lo que nunca ocultan productos por `destacado = false` y
+  // son idénticos en modo Supabase y modo demo.
   const loadProductsByCategory = useCallback(
     async (categoryName) => {
-      if (!isSupabaseConfigured || !supabase) {
-        return {
-          data: sortByNombre(
-            products.filter(
-              (product) =>
-                product.activo !== false &&
-                normalizeText(product.categoria) ===
-                  normalizeText(categoryName),
-            ),
-          ),
-          error: null,
-        };
-      }
-
-      let response = await runProductSelect((cols) =>
-        supabase
-          .from("productos")
-          .select(cols)
-          .eq("activo", true)
-          .eq("categoria", categoryName)
-          .order("nombre"),
-      );
-
-      return response.error
-        ? { data: [], error: response.error.message }
-        : {
-            data: sortByNombre((response.data ?? []).map(normalizeProductRow)),
-            error: null,
-          };
+      const target = normalizeText(categoryName);
+      if (!target) return { data: [], error: null };
+      return {
+        data: products.filter(
+          (product) =>
+            product.activo !== false &&
+            normalizeText(product.categoria) === target,
+        ),
+        error: null,
+      };
     },
     [products],
   );
 
   const searchProducts = useCallback(
     async (term) => {
-      const clean = String(term ?? "")
-        .trim()
-        .replace(/[,%()]/g, " ")
-        .replace(/\s+/g, " ");
+      const clean = normalizeText(term);
       if (!clean) return { data: [], error: null };
-
-      if (!isSupabaseConfigured || !supabase) {
-        const query = normalizeText(clean);
-        return {
-          data: sortByNombre(
-            products.filter(
-              (product) =>
-                product.activo !== false &&
-                (normalizeText(product.nombre).includes(query) ||
-                  normalizeText(product.descripcion).includes(query)),
-            ),
-          ),
-          error: null,
-        };
-      }
-
-      const pattern = `*${clean.replace(/[*\\]/g, "")}*`;
-      let response = await runProductSelect((cols) =>
-        supabase
-          .from("productos")
-          .select(cols)
-          .eq("activo", true)
-          .or(`nombre.ilike.${pattern},descripcion.ilike.${pattern}`)
-          .order("nombre")
-          .limit(100),
-      );
-
-      return response.error
-        ? { data: [], error: response.error.message }
-        : {
-            data: sortByNombre((response.data ?? []).map(normalizeProductRow)),
-            error: null,
-          };
+      const words = clean.split(/\s+/).filter(Boolean);
+      return {
+        data: products.filter((product) => {
+          if (product.activo === false) return false;
+          const haystack = normalizeText(
+            `${product.nombre} ${product.descripcion} ${product.categoria}`,
+          );
+          return words.every((word) => haystack.includes(word));
+        }),
+        error: null,
+      };
     },
     [products],
   );
 
   const loadOfferProducts = useCallback(async () => {
-    if (!isSupabaseConfigured || !supabase) {
-      return {
-        data: products.filter(
-          (product) =>
-            product.activo !== false &&
-            Number(product.precio_oferta) > 0 &&
-            Number(product.precio_oferta) < Number(product.precio),
-        ),
-        error: null,
-      };
-    }
-
-    const response = await supabase
-      .from("productos")
-      .select(
-        "id, nombre, precio, precio_oferta, descripcion, categoria, imagen_url, destacado, atributos, precios_atributos, activo",
-      )
-      .eq("activo", true)
-      .not("precio_oferta", "is", null)
-      .order("nombre");
-
-    if (response.error) return { data: [], error: response.error.message };
-
     return {
-      data: sortByNombre(
-        (response.data || [])
-          .map(normalizeProductRow)
-          .filter(
-            (product) =>
-              Number(product.precio_oferta) > 0 &&
-              Number(product.precio_oferta) < Number(product.precio),
-          ),
+      data: products.filter(
+        (product) =>
+          product.activo !== false && getValidOffer(product) !== null,
       ),
       error: null,
     };
   }, [products]);
 
   const getProductById = useCallback(
-    async (id) => {
-      if (!isSupabaseConfigured || !supabase) {
-        return {
-          data:
-            products.find(
-              (product) =>
-                String(product.id) === String(id) && product.activo !== false,
-            ) || null,
-          error: null,
-        };
-      }
-
-      const response = await supabase
-        .from("productos")
-        .select(
-          "id, nombre, precio, precio_oferta, descripcion, categoria, imagen_url, destacado, atributos, precios_atributos, activo",
-        )
-        .eq("activo", true)
-        .eq("id", id)
-        .maybeSingle();
-
-      return response.error
-        ? { data: null, error: response.error.message }
-        : {
-            data: response.data ? normalizeProductRow(response.data) : null,
-            error: null,
-          };
-    },
+    async (id) => ({
+      data:
+        products.find(
+          (product) =>
+            String(product.id) === String(id) &&
+            product.activo !== false,
+        ) || null,
+      error: null,
+    }),
     [products],
   );
 
   const reload = useCallback(() => setReloadKey((count) => count + 1), []);
 
-  const persistDemoProducts = useCallback((updater) => {
-    setProducts((current) => {
-      const next = sortByNombre(updater(current));
+  // En demo `adminProducts` siempre contiene TODOS los productos (activos e
+  // inactivos) y `products` deriva de esa misma lista filtrando `activo !== false`.
+  const persistDemoProducts = useCallback(
+    (updater) => {
+      const next = sortByNombre(updater(adminProducts));
       writeDemoStorage(DEMO_PRODUCTS_KEY, next);
       setAdminProducts(next);
-      return next;
-    });
-  }, []);
+      setProducts(
+        sortByNombre(next.filter((item) => item.activo !== false)),
+      );
+    },
+    [adminProducts],
+  );
 
   const persistDemoCategories = useCallback((updater) => {
     setCategories((current) => {
@@ -493,12 +458,34 @@ export function CatalogProvider({ children }) {
     });
   }, []);
 
-  const syncProductLists = useCallback((updater) => {
-    setAdminProducts((current) => sortByNombre(updater(current)));
+  // Sincroniza un único producto tras crear/editar/alternar en Supabase:
+  // `adminProducts` recibe todos; `products` solo mantiene activos (`activo !== false`).
+  const syncSingleProduct = useCallback((item) => {
+    if (!item) return;
+    setAdminProducts((current) => upsertProductById(current, item));
     setProducts((current) => {
-      const updated = sortByNombre(updater(current));
-      return updated.filter((item) => item.activo !== false && item.destacado);
+      const others = current.filter(
+        (existing) => String(existing.id) !== String(item.id),
+      );
+      return item.activo !== false
+        ? sortByNombre([...others, item])
+        : others;
     });
+  }, []);
+
+  const removeSyncedProduct = useCallback((id) => {
+    setAdminProducts((current) =>
+      current.filter((item) => String(item.id) !== String(id)),
+    );
+    setProducts((current) =>
+      current.filter((item) => String(item.id) !== String(id)),
+    );
+  }, []);
+
+  // Para cambios que mapean cada elemento (p. ej. renombrar categoría).
+  const mapSyncedProducts = useCallback((mapper) => {
+    setAdminProducts((current) => sortByNombre(current.map(mapper)));
+    setProducts((current) => sortByNombre(current.map(mapper)));
   }, []);
 
   const createProduct = useCallback(
@@ -514,10 +501,15 @@ export function CatalogProvider({ children }) {
       const imagen_url = String(input.imagen_url ?? "").trim();
       const destacado = Boolean(input.destacado);
       const activo = input.activo !== false;
-      const atributos =
-        input.atributos && typeof input.atributos === "object"
-          ? input.atributos
-          : {};
+      const atributos = normalizeAttributes(input.atributos);
+      const imagenes_atributos = cleanVariantImages(
+        atributos,
+        input.imagenes_atributos,
+      );
+      const precios_atributos = cleanVariantPrices(
+        atributos,
+        input.precios_atributos,
+      );
 
       if (!nombre) return { error: "El nombre del producto es obligatorio." };
       if (!Number.isFinite(precio) || precio < 0) {
@@ -545,14 +537,8 @@ export function CatalogProvider({ children }) {
           imagen_url,
           destacado,
           atributos,
-          imagenes_atributos:
-            input.imagenes_atributos && typeof input.imagenes_atributos === "object"
-              ? input.imagenes_atributos
-              : {},
-          precios_atributos:
-            input.precios_atributos && typeof input.precios_atributos === "object"
-              ? input.precios_atributos
-              : {},
+          imagenes_atributos,
+          precios_atributos,
           precio_oferta,
           activo,
         });
@@ -560,14 +546,6 @@ export function CatalogProvider({ children }) {
         return { data: created, error: null };
       }
 
-      const imagenes_atributos =
-        input.imagenes_atributos && typeof input.imagenes_atributos === "object"
-          ? input.imagenes_atributos
-          : {};
-      const precios_atributos =
-        input.precios_atributos && typeof input.precios_atributos === "object"
-          ? input.precios_atributos
-          : {};
       const basePayload = {
         nombre,
         precio,
@@ -580,48 +558,51 @@ export function CatalogProvider({ children }) {
       };
       if (!schemaWarnings.missingDestacado) basePayload.destacado = destacado;
 
-      const selectCols = schemaWarnings.missingDestacado
-        ? "id, nombre, precio, descripcion, categoria, imagen_url, atributos, imagenes_atributos, precios_atributos, precio_oferta"
-        : "id, nombre, precio, descripcion, categoria, imagen_url, destacado, atributos, imagenes_atributos, precios_atributos, precio_oferta, activo";
-
-      let payload = { ...basePayload, imagenes_atributos, precios_atributos };
-      let { data, error } = await supabase
+      const payload = {
+        ...basePayload,
+        imagenes_atributos,
+        precios_atributos,
+      };
+      const droppedCols = new Set(
+        schemaWarnings.missingDestacado ? ["destacado"] : [],
+      );
+      let result = await supabase
         .from("productos")
         .insert(payload)
-        .select(selectCols)
+        .select(dropProductCols(droppedCols))
         .single();
 
-      // Tolerancia: si falta alguna columna nueva (precios_atributos o
-      // imagenes_atributos), reintenta sin ella (por si la app se desplegó
-      // antes de ejecutar la migración en Supabase).
-      const droppedCols = new Set();
-      let guard = 0;
-      while (error && guard < 4) {
-        guard += 1;
-        let col = null;
-        if (isMissingColumnError(error, "precios_atributos") && !droppedCols.has("precios_atributos")) col = "precios_atributos";
-        else if (isMissingColumnError(error, "imagenes_atributos") && !droppedCols.has("imagenes_atributos")) col = "imagenes_atributos";
-        else break;
+      // Tolerancia: si falta alguna columna opcional, reintenta sin ella.
+      for (let guard = 0; guard < 5 && result.error; guard += 1) {
+        const col = [
+          "precios_atributos",
+          "imagenes_atributos",
+          "precio_oferta",
+          "activo",
+          "atributos",
+        ].find(
+          (candidate) =>
+            !droppedCols.has(candidate) &&
+            isMissingColumnError(result.error, candidate),
+        );
+        if (!col) break;
         droppedCols.add(col);
-        const retryPayload = { ...payload };
-        delete retryPayload[col];
-        const retry = await supabase
+        delete payload[col];
+        result = await supabase
           .from("productos")
-          .insert(retryPayload)
+          .insert(payload)
           .select(dropProductCols(droppedCols))
           .single();
-        data = retry.data;
-        error = retry.error;
       }
 
-      if (error)
-        return { error: error.message || "No se pudo crear el producto." };
+      if (result.error)
+        return { error: result.error.message || "No se pudo crear el producto." };
 
-      const normalized = normalizeProductRow(data);
-      syncProductLists((current) => [...current, normalized]);
+      const normalized = normalizeProductRow(result.data);
+      syncSingleProduct(normalized);
       return { data: normalized, error: null };
     },
-    [persistDemoProducts, schemaWarnings.missingDestacado, syncProductLists],
+    [persistDemoProducts, schemaWarnings.missingDestacado, syncSingleProduct],
   );
 
   const updateProduct = useCallback(
@@ -637,10 +618,15 @@ export function CatalogProvider({ children }) {
       const imagen_url = String(input.imagen_url ?? "").trim();
       const destacado = Boolean(input.destacado);
       const activo = input.activo !== false;
-      const atributos =
-        input.atributos && typeof input.atributos === "object"
-          ? input.atributos
-          : {};
+      const atributos = normalizeAttributes(input.atributos);
+      const imagenes_atributos = cleanVariantImages(
+        atributos,
+        input.imagenes_atributos,
+      );
+      const precios_atributos = cleanVariantPrices(
+        atributos,
+        input.precios_atributos,
+      );
 
       if (!nombre) return { error: "El nombre del producto es obligatorio." };
       if (!Number.isFinite(precio) || precio < 0) {
@@ -668,14 +654,8 @@ export function CatalogProvider({ children }) {
           imagen_url,
           destacado,
           atributos,
-          imagenes_atributos:
-            input.imagenes_atributos && typeof input.imagenes_atributos === "object"
-              ? input.imagenes_atributos
-              : {},
-          precios_atributos:
-            input.precios_atributos && typeof input.precios_atributos === "object"
-              ? input.precios_atributos
-              : {},
+          imagenes_atributos,
+          precios_atributos,
           precio_oferta,
           activo,
         });
@@ -687,14 +667,6 @@ export function CatalogProvider({ children }) {
         return { data: updated, error: null };
       }
 
-      const imagenes_atributos =
-        input.imagenes_atributos && typeof input.imagenes_atributos === "object"
-          ? input.imagenes_atributos
-          : {};
-      const precios_atributos =
-        input.precios_atributos && typeof input.precios_atributos === "object"
-          ? input.precios_atributos
-          : {};
       const basePayload = {
         nombre,
         precio,
@@ -707,60 +679,57 @@ export function CatalogProvider({ children }) {
       };
       if (!schemaWarnings.missingDestacado) basePayload.destacado = destacado;
 
-      const selectCols = schemaWarnings.missingDestacado
-        ? "id, nombre, precio, descripcion, categoria, imagen_url, atributos, imagenes_atributos, precios_atributos, precio_oferta"
-        : "id, nombre, precio, descripcion, categoria, imagen_url, destacado, atributos, imagenes_atributos, precios_atributos, precio_oferta, activo";
-
-      let payload = { ...basePayload, imagenes_atributos, precios_atributos };
-      let { data, error } = await supabase
+      const payload = {
+        ...basePayload,
+        imagenes_atributos,
+        precios_atributos,
+      };
+      const droppedCols = new Set(
+        schemaWarnings.missingDestacado ? ["destacado"] : [],
+      );
+      let result = await supabase
         .from("productos")
         .update(payload)
         .eq("id", id)
-        .select(selectCols);
+        .select(dropProductCols(droppedCols));
 
-      // Tolerancia: si falta alguna columna nueva (precios_atributos o
-      // imagenes_atributos), reintenta sin ella.
-      const droppedCols = new Set();
-      let guard = 0;
-      while (error && guard < 4) {
-        guard += 1;
-        let col = null;
-        if (isMissingColumnError(error, "precios_atributos") && !droppedCols.has("precios_atributos")) col = "precios_atributos";
-        else if (isMissingColumnError(error, "imagenes_atributos") && !droppedCols.has("imagenes_atributos")) col = "imagenes_atributos";
-        else break;
+      // Tolerancia: si falta alguna columna opcional, reintenta sin ella.
+      for (let guard = 0; guard < 5 && result.error; guard += 1) {
+        const col = [
+          "precios_atributos",
+          "imagenes_atributos",
+          "precio_oferta",
+          "activo",
+          "atributos",
+        ].find(
+          (candidate) =>
+            !droppedCols.has(candidate) &&
+            isMissingColumnError(result.error, candidate),
+        );
+        if (!col) break;
         droppedCols.add(col);
-        const retryPayload = { ...payload };
-        delete retryPayload[col];
-        const retry = await supabase
+        delete payload[col];
+        result = await supabase
           .from("productos")
-          .update(retryPayload)
+          .update(payload)
           .eq("id", id)
           .select(dropProductCols(droppedCols));
-        data = retry.data;
-        error = retry.error;
       }
 
-      if (error)
-        return { error: error.message || "No se pudo actualizar el producto." };
-      if (!data?.length) {
+      if (result.error)
+        return { error: result.error.message || "No se pudo actualizar el producto." };
+      if (!result.data?.length) {
         return {
           error:
             "No se pudo actualizar el producto. Verifica tu sesión y las políticas RLS de escritura en Supabase.",
         };
       }
 
-      const normalized = normalizeProductRow(data[0]);
-      syncProductLists((current) => {
-        const exists = current.some((item) => String(item.id) === String(id));
-        return exists
-          ? current.map((item) =>
-              String(item.id) === String(id) ? normalized : item,
-            )
-          : [...current, normalized];
-      });
+      const normalized = normalizeProductRow(result.data[0]);
+      syncSingleProduct(normalized);
       return { data: normalized, error: null };
     },
-    [persistDemoProducts, schemaWarnings.missingDestacado, syncProductLists],
+    [persistDemoProducts, schemaWarnings.missingDestacado, syncSingleProduct],
   );
 
   const toggleFeatured = useCallback(
@@ -803,19 +772,10 @@ export function CatalogProvider({ children }) {
       }
 
       const updatedProduct = { ...product, destacado: nextValue };
-      syncProductLists((current) => {
-        const exists = current.some(
-          (item) => String(item.id) === String(product.id),
-        );
-        return exists
-          ? current.map((item) =>
-              String(item.id) === String(product.id) ? updatedProduct : item,
-            )
-          : [...current, updatedProduct];
-      });
+      syncSingleProduct(updatedProduct);
       return { error: null };
     },
-    [persistDemoProducts, schemaWarnings.missingDestacado, syncProductLists],
+    [persistDemoProducts, schemaWarnings.missingDestacado, syncSingleProduct],
   );
 
   const toggleProductActive = useCallback(
@@ -848,19 +808,10 @@ export function CatalogProvider({ children }) {
         return { error: "No se pudo cambiar la disponibilidad del producto." };
 
       const updatedProduct = { ...product, activo };
-      syncProductLists((current) => {
-        const exists = current.some(
-          (item) => String(item.id) === String(product.id),
-        );
-        return exists
-          ? current.map((item) =>
-              String(item.id) === String(product.id) ? updatedProduct : item,
-            )
-          : [...current, updatedProduct];
-      });
+      syncSingleProduct(updatedProduct);
       return { error: null };
     },
-    [persistDemoProducts, syncProductLists],
+    [persistDemoProducts, syncSingleProduct],
   );
 
   const deleteProduct = useCallback(
@@ -887,12 +838,10 @@ export function CatalogProvider({ children }) {
         };
       }
 
-      syncProductLists((current) =>
-        current.filter((item) => String(item.id) !== String(id)),
-      );
+      removeSyncedProduct(id);
       return { error: null };
     },
-    [persistDemoProducts, syncProductLists],
+    [persistDemoProducts, removeSyncedProduct],
   );
 
   const createCategory = useCallback(
@@ -1030,10 +979,8 @@ export function CatalogProvider({ children }) {
         };
       }
 
-      syncProductLists((current) =>
-        current.map((item) =>
-          item.categoria === oldName ? { ...item, categoria: newName } : item,
-        ),
+      mapSyncedProducts((item) =>
+        item.categoria === oldName ? { ...item, categoria: newName } : item,
       );
       return { error: null };
     },
@@ -1042,7 +989,7 @@ export function CatalogProvider({ children }) {
       persistDemoCategories,
       persistDemoProducts,
       schemaWarnings.missingCategoriasTable,
-      syncProductLists,
+      mapSyncedProducts,
     ],
   );
 
@@ -1092,12 +1039,10 @@ export function CatalogProvider({ children }) {
       setCategories((current) =>
         current.filter((cat) => String(cat.id) !== String(category.id)),
       );
-      syncProductLists((current) =>
-        current.map((item) =>
-          item.categoria === category.nombre
-            ? { ...item, categoria: "" }
-            : item,
-        ),
+      mapSyncedProducts((item) =>
+        item.categoria === category.nombre
+          ? { ...item, categoria: "" }
+          : item,
       );
       return { error: null };
     },
@@ -1105,7 +1050,7 @@ export function CatalogProvider({ children }) {
       persistDemoCategories,
       persistDemoProducts,
       schemaWarnings.missingCategoriasTable,
-      syncProductLists,
+      mapSyncedProducts,
     ],
   );
 
@@ -1169,8 +1114,10 @@ export function CatalogProvider({ children }) {
     const seededCategories = sortByNombre(DEMO_CATEGORIES);
     writeDemoStorage(DEMO_PRODUCTS_KEY, seededProducts);
     writeDemoStorage(DEMO_CATEGORIES_KEY, seededCategories);
-    setProducts(seededProducts);
     setAdminProducts(seededProducts);
+    setProducts(
+      seededProducts.filter((item) => item.activo !== false),
+    );
     setCategories(seededCategories);
   }, []);
 
@@ -1188,7 +1135,7 @@ export function CatalogProvider({ children }) {
       const trimmed = String(cat.nombre ?? "").trim();
       if (trimmed) map.set(normalizeText(trimmed), trimmed);
     }
-    for (const product of adminProducts) {
+    for (const product of [...adminProducts, ...products]) {
       const trimmed = String(product.categoria ?? "").trim();
       if (trimmed && !map.has(normalizeText(trimmed)))
         map.set(normalizeText(trimmed), trimmed);
@@ -1196,7 +1143,7 @@ export function CatalogProvider({ children }) {
     return Array.from(map.values()).sort((a, b) =>
       a.localeCompare(b, "es", { sensitivity: "base" }),
     );
-  }, [categories, adminProducts]);
+  }, [categories, adminProducts, products]);
 
   const value = useMemo(
     () => ({

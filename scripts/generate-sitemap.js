@@ -1,14 +1,19 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { getProductPath } from '../src/utils/productUrl.js';
+import { getServicePath } from '../src/utils/serviceUrl.js';
+import { getCategoryPath, slugify } from '../src/utils/categoryUrl.js';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const fallbackSiteUrl = 'https://store.cjccreaciones.workers.dev';
+const ROWS_PAGE_SIZE = 1000;
+const MAX_PAGES_PER_TABLE = 50;
 
-// Ruta de la sección de servicios. App.jsx define `/categoria/:slug` y
-// CategoryPage trata `slug === 'servicios'` como la sección de servicios,
-// por lo que `/categoria/servicios` es una ruta válida y alcanzable.
+// Rutas reales registradas en src/App.jsx. /categoria/servicios la sirve
+// CategoryPage como sección de servicios (slug === 'servicios').
 const servicesSectionPath = '/categoria/servicios';
+const offersSectionPath = '/ofertas';
 
 function parseEnvFile(contents) {
   const values = {};
@@ -38,30 +43,6 @@ async function loadBuildEnv() {
   return { ...values, ...process.env };
 }
 
-function slugify(value) {
-  return String(value ?? '')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-}
-
-function publicToken(id) {
-  const mask = (1n << 64n) - 1n;
-  let hash = 14695981039346656037n;
-  for (const character of String(id ?? '')) {
-    hash ^= BigInt(character.codePointAt(0));
-    hash = (hash * 1099511628211n) & mask;
-  }
-  return hash.toString(36);
-}
-
-function productPath(product) {
-  const slug = `${slugify(product.nombre) || 'producto'}-${publicToken(product.id)}`;
-  return `/producto/${encodeURIComponent(slug)}`;
-}
-
 function escapeXml(value) {
   return String(value).replace(/[<>&'"]/g, (character) => ({
     '<': '&lt;',
@@ -72,51 +53,64 @@ function escapeXml(value) {
   })[character]);
 }
 
-// Lectura genérica de Supabase con el mismo manejo de fallback que usa fetchProducts.
-// Devuelve [] si no hay credenciales o si la consulta falla, para no romper el build.
+// Lectura paginada de Supabase REST (evita el corte silencioso en 1000 filas al
+// escalar el catálogo). Devuelve [] si no hay credenciales o si falla la red para
+// no romper el build; usa las mismas URLs de src/utils que la SPA.
 async function fetchSupabaseRows(supabaseUrl, apiKey, table, select) {
   if (!supabaseUrl || !apiKey) return [];
+  const allRows = [];
   try {
-    const endpoint = new URL(`/rest/v1/${table}?select=${encodeURIComponent(select)}`, supabaseUrl);
-    const response = await fetch(endpoint, {
-      headers: {
-        apikey: apiKey,
-        Authorization: `Bearer ${apiKey}`,
-      },
-      signal: AbortSignal.timeout(10000),
-    });
-    if (!response.ok) throw new Error(`Supabase respondió HTTP ${response.status}`);
-    const rows = await response.json();
-    return Array.isArray(rows) ? rows : [];
+    for (let page = 0; page < MAX_PAGES_PER_TABLE; page += 1) {
+      const endpoint = new URL(`/rest/v1/${table}`, supabaseUrl);
+      endpoint.searchParams.set('select', select);
+      endpoint.searchParams.set('limit', String(ROWS_PAGE_SIZE));
+      endpoint.searchParams.set('offset', String(page * ROWS_PAGE_SIZE));
+
+      const response = await fetch(endpoint, {
+        headers: {
+          apikey: apiKey,
+          Authorization: `Bearer ${apiKey}`,
+        },
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!response.ok) throw new Error(`Supabase respondió HTTP ${response.status}`);
+      const rows = await response.json();
+      const batch = Array.isArray(rows) ? rows : [];
+      allRows.push(...batch);
+      if (batch.length < ROWS_PAGE_SIZE) break;
+    }
+    return allRows;
   } catch (error) {
     console.warn(`No se pudieron consultar ${table} en Supabase: ${error.message}`);
     return [];
   }
 }
 
-async function fetchProducts(supabaseUrl, apiKey) {
-  const rows = await fetchSupabaseRows(supabaseUrl, apiKey, 'productos', 'id,nombre');
-  return rows.filter((row) => row?.id != null && row?.nombre);
+// Regla compartida con la tienda pública: activo cuando `activo !== false`
+// (null o ausente en filas antiguas se trata como activo). Nunca depende de `destacado`.
+function isActiveRow(row) {
+  return Boolean(row && row.activo !== false);
 }
 
-// Servicios activos: misma lógica de lectura/fallback que productos.
-// Un servicio se considera activo cuando `activo` no es false (demo o inexistente => activo).
+async function fetchProducts(supabaseUrl, apiKey) {
+  const rows = await fetchSupabaseRows(supabaseUrl, apiKey, 'productos', 'id,nombre,categoria,activo');
+  return rows.filter((row) => row?.id != null && row?.nombre && isActiveRow(row));
+}
+
 async function fetchServices(supabaseUrl, apiKey) {
   const rows = await fetchSupabaseRows(supabaseUrl, apiKey, 'servicios', 'id,nombre,activo');
-  return rows.filter((row) => row?.id != null && row?.nombre && row?.activo !== false);
+  return rows.filter((row) => row?.id != null && row?.nombre && isActiveRow(row));
 }
 
-// Ruta de detalle de un servicio. App.jsx registra `/servicio/:slug` y
-// ServiceDetailPage resuelve el servicio por id/token, igual que los productos.
-// El slug se genera con las mismas funciones que el front (slugify + token del id).
-function getServiceSlug(service) {
-  const name = slugify(service?.nombre) || 'servicio';
-  return `${name}-${publicToken(service?.id)}`;
+async function fetchCategories(supabaseUrl, apiKey) {
+  const rows = await fetchSupabaseRows(supabaseUrl, apiKey, 'categorias', 'id,nombre,slug');
+  return rows.filter((row) => row && row.nombre);
 }
 
-function servicePath(service) {
-  if (!service?.id) return null;
-  return `/servicio/${encodeURIComponent(getServiceSlug(service))}`;
+// En promociones la columna se llama `activa` (no `activo` como en productos/servicios).
+async function fetchActivePromotions(supabaseUrl, apiKey) {
+  const rows = await fetchSupabaseRows(supabaseUrl, apiKey, 'promociones', 'titulo,activa');
+  return rows.filter((row) => row?.titulo && row.activa !== false);
 }
 
 function todayIso() {
@@ -148,29 +142,61 @@ async function main() {
     env.SUPABASE_PUBLISHABLE_KEY || env.SUPABASE_ANON_KEY;
 
   const lastmod = todayIso();
-  const products = await fetchProducts(supabaseUrl, apiKey);
-  const services = await fetchServices(supabaseUrl, apiKey);
+  const [products, services, categories, activePromotions] = await Promise.all([
+    fetchProducts(supabaseUrl, apiKey),
+    fetchServices(supabaseUrl, apiKey),
+    fetchCategories(supabaseUrl, apiKey),
+    fetchActivePromotions(supabaseUrl, apiKey),
+  ]);
 
-  // url -> { changefreq, priority }
+  // Mapa url -> { changefreq, priority } (deduplica automáticamente).
   const entries = new Map();
-  entries.set(`${site.origin}/`, { changefreq: 'daily', priority: 1.0 });
 
   for (const product of products) {
-    entries.set(`${site.origin}${productPath(product)}`, { changefreq: 'weekly', priority: 0.8 });
+    const relativePath = getProductPath(product);
+    entries.set(`${site.origin}${relativePath}`, { changefreq: 'weekly', priority: 0.8 });
   }
 
-  // Sección principal de servicios (ruta válida: /categoria/servicios).
-  entries.set(`${site.origin}${servicesSectionPath}`, { changefreq: 'weekly', priority: 0.7 });
+  // Categorías dadas de alta en Supabase (slug canónico getCategorySlug, igual
+  // que CategoryCard y CategoryPage).
+  const knownCategorySlugs = new Set();
+  for (const category of categories) {
+    knownCategorySlugs.add(slugify(category.nombre));
+    if (category.slug) knownCategorySlugs.add(slugify(category.slug));
+    const relativePath = getCategoryPath(category);
+    entries.set(`${site.origin}${relativePath}`, { changefreq: 'weekly', priority: 0.7 });
+  }
 
-  // URLs de detalle por servicio SOLO si existe una ruta de detalle (hoy: no).
-  let servicesWithDetail = 0;
+  // Categorías que solo existen como texto en productos activos (no dadas de
+  // alta en `categorias`): CategoryPage también sirve esa URL canónica.
+  for (const product of products) {
+    const name = String(product.categoria ?? '').trim();
+    if (!name) continue;
+    const nameSlug = slugify(name);
+    if (!nameSlug || knownCategorySlugs.has(nameSlug)) continue;
+    entries.set(`${site.origin}${getCategoryPath({ nombre: name })}`, {
+      changefreq: 'weekly',
+      priority: 0.6,
+    });
+  }
+
+  for (const promotion of activePromotions) {
+    const promoSlug = slugify(promotion.titulo);
+    if (!promoSlug) continue;
+    entries.set(`${site.origin}/promocion/${encodeURIComponent(promoSlug)}`, {
+      changefreq: 'weekly',
+      priority: 0.6,
+    });
+  }
+
   for (const service of services) {
-    const path = servicePath(service);
-    if (path) {
-      entries.set(`${site.origin}${path}`, { changefreq: 'monthly', priority: 0.6 });
-      servicesWithDetail += 1;
-    }
+    entries.set(`${site.origin}${getServicePath(service)}`, { changefreq: 'monthly', priority: 0.6 });
   }
+
+  // Rutas estáticas/secciones principales al final para fijar sus prioridades.
+  entries.set(`${site.origin}/`, { changefreq: 'daily', priority: 1.0 });
+  entries.set(`${site.origin}${offersSectionPath}`, { changefreq: 'daily', priority: 0.8 });
+  entries.set(`${site.origin}${servicesSectionPath}`, { changefreq: 'weekly', priority: 0.7 });
 
   const xml = [
     '<?xml version="1.0" encoding="UTF-8"?>',
@@ -187,8 +213,8 @@ async function main() {
   await writeFile(publicPath, xml, 'utf8');
   console.log(
     `Sitemap generado: ${entries.size} URL(s) en public/sitemap.xml ` +
-      `(${products.length} productos, ${services.length} servicios activos consultados, ` +
-      `${servicesWithDetail} con ruta de detalle).`
+      `(${products.length} productos activos, ${categories.length} categorías, ` +
+      `${activePromotions.length} promociones activas, ${services.length} servicios activos).`,
   );
 }
 

@@ -1,11 +1,11 @@
 import { ArrowRight, Layers3 } from 'lucide-react';
 import { Link } from 'react-router';
 import ProductImage from './ProductImage.jsx';
+import { getCategoryPath } from '../utils/categoryUrl.js';
 
 export default function CategoryCard({ category }) {
-  const slug = String(category.slug || category.nombre).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   return (
-    <Link to={`/categoria/${slug}`} className="group overflow-hidden rounded-2xl border border-gray-100 bg-white transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-lavender">
+    <Link to={getCategoryPath(category)} className="group overflow-hidden rounded-2xl border border-gray-100 bg-white transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-lavender">
       <div className="aspect-[4/3] overflow-hidden bg-[#F4F4F5]">
         {category.imagen_url ? (
           <ProductImage src={category.imagen_url} alt="" loading="lazy" width={640} className="transition-transform duration-500 group-hover:scale-[1.03]" />

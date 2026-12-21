@@ -6,6 +6,8 @@ import PromotionsSection from '../components/PromotionsSection.jsx';
 import { STORE_CONFIG } from '../config/store.js';
 import { useCatalog } from '../context/CatalogContext.jsx';
 import { useServices } from '../context/ServicesContext.jsx';
+import { slugify } from '../utils/categoryUrl.js';
+import { normalizeText } from '../utils/format.js';
 
 export const ALL_CATEGORY = 'Todos';
 
@@ -14,12 +16,40 @@ export default function CatalogPage({ onAddToCart }) {
   const { services, featuredServices, isLoading: servicesLoading } = useServices();
 
   const categoryCards = useMemo(() => {
-    const list = categories.map((category) => ({
-      ...category,
-      slug: category.nombre.toLowerCase() === 'servicios' ? 'servicios' : category.slug || '',
-      imagen_url: category.imagen_url || (category.nombre.toLowerCase() === 'servicios' ? services[0]?.imagen_url : products.find((product) => product.activo !== false && product.categoria === category.nombre)?.imagen_url) || '',
-    }));
-    if (!list.some((category) => category.nombre.toLowerCase() === 'servicios')) {
+    const activeProducts = products.filter((product) => product.activo !== false);
+    const coverFor = (categoryName) =>
+      activeProducts.find(
+        (product) => normalizeText(product.categoria) === normalizeText(categoryName),
+      )?.imagen_url || '';
+
+    const list = categories.map((category) => {
+      const isServicesCategory = normalizeText(category.nombre) === 'servicios';
+      return {
+        ...category,
+        slug: isServicesCategory ? 'servicios' : category.slug || category.nombre,
+        imagen_url:
+          category.imagen_url ||
+          (isServicesCategory ? services[0]?.imagen_url || '' : coverFor(category.nombre)),
+      };
+    });
+
+    // También enlazamos categorías que tengan productos activos aunque todavía no
+    // existan como fila en la tabla `categorias` (ningún activo queda huérfano).
+    for (const product of activeProducts) {
+      const name = String(product.categoria ?? '').trim();
+      if (!name) continue;
+      const nameKey = normalizeText(name);
+      const isServicesCategory = nameKey === 'servicios';
+      if (list.some((item) => normalizeText(item.nombre) === nameKey)) continue;
+      list.push({
+        id: `category-from-products-${slugify(name)}`,
+        nombre: name,
+        slug: isServicesCategory ? 'servicios' : slugify(name),
+        imagen_url: isServicesCategory ? services[0]?.imagen_url || coverFor(name) : coverFor(name),
+      });
+    }
+
+    if (!list.some((category) => normalizeText(category.nombre) === 'servicios')) {
       list.push({ id: 'services', nombre: 'Servicios', slug: 'servicios', imagen_url: services[0]?.imagen_url || featuredServices[0]?.imagen_url || '' });
     }
     return list;

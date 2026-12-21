@@ -1,72 +1,88 @@
 /**
- * Utilidades para precios de variante/atributo de producto.
+ * Utilidades para precios de variantes seleccionables de producto.
+ *
+ * Regla estricta: SOLO se aplican precios de product.precios_atributos cuando la
+ * clave corresponde a un atributo Array (variante) en product.atributos y el
+ * valor elegido pertenece a ese array. Las especificaciones fijas (string) y las
+ * claves/valores huérfanos nunca alteran el precio.
  *
  * Forma esperada en product.precios_atributos:
  *   { "Color": { "Dorado": 45, "Plateado": 45 } }
  *
- * Si una opción no tiene un precio propio definido, se hace fallback al precio
- * efectivo base del producto (getEffectivePrice).
+ * Si la opción seleccionada no tiene precio propio válido, se usa el precio
+ * efectivo base del producto (getEffectivePrice: oferta válida o precio normal).
  */
 
-import { getEffectivePrice } from './format.js';
+import { getEffectivePrice } from './price.js';
+import { getVariantGroups } from './variants.js';
 
-// Devuelve el precio numérico para la variante seleccionada. Si la opción
-// elegida tiene un precio propio en product.precios_atributos, lo usa; de lo
-// contrario, hace fallback a getEffectivePrice(product).
+function readValidVariantPrice(group, value) {
+  if (!group || typeof group !== 'object' || Array.isArray(group)) return null;
+  const raw = group[value];
+  // Evita Number('') === 0 y Number(null) === 0 (precio cero accidental).
+  if (raw == null || raw === '') return null;
+  const price = Number(raw);
+  return Number.isFinite(price) && price >= 0 ? price : null;
+}
+
 export function getVariantPrice(product, selectedOptions = {}) {
   const base = getEffectivePrice(product);
   const map = product && product.precios_atributos;
-  if (!map || typeof map !== 'object') return base;
+  if (!map || typeof map !== 'object' || Array.isArray(map)) return base;
 
   const opts = selectedOptions && typeof selectedOptions === 'object' ? selectedOptions : {};
-  for (const [key, value] of Object.entries(opts)) {
-    if (value == null || value === '') continue;
-    const group = map[key];
-    if (group && typeof group === 'object') {
-      const price = Number(group[value]);
-      if (Number.isFinite(price) && price >= 0) return price;
-    }
+  // Iteramos en el orden definido por atributos para que el resultado no dependa
+  // del orden de inserción de las claves en el objeto options recibido.
+  for (const { key, values } of getVariantGroups(product.atributos)) {
+    const selected = opts[key];
+    if (selected == null || selected === '') continue;
+    const selectedValue = String(selected);
+    if (!values.includes(selectedValue)) continue;
+    const variantPrice = readValidVariantPrice(map[key], selectedValue);
+    if (variantPrice !== null) return variantPrice;
   }
   return base;
 }
 
-// Precio mínimo efectivo entre el precio base y todos los precios de variante.
-// Sirve para el "Desde RD$ X" de las tarjetas del catálogo.
-export function getProductMinVariantPrice(product) {
+// Muestras representativas de precio efectivo al seleccionar variantes válidas
+// (combinaciones acotadas para productos con varios ejes de variantes).
+function getVariantPriceSamples(product) {
+  const groups = getVariantGroups(product?.atributos);
   const base = getEffectivePrice(product);
-  const map = product && product.precios_atributos;
-  if (!map || typeof map !== 'object') return base;
+  if (!groups.length) return [base];
 
-  let min = base;
-  for (const group of Object.values(map)) {
-    if (!group || typeof group !== 'object') continue;
-    for (const raw of Object.values(group)) {
-      const price = Number(raw);
-      if (Number.isFinite(price) && price > 0 && price < min) min = price;
+  const MAX_COMBOS = 256;
+  let combinations = [[]];
+  for (const { key, values } of groups) {
+    const next = [];
+    for (const combo of combinations) {
+      for (const value of values) {
+        next.push([...combo, [key, value]]);
+        if (next.length >= MAX_COMBOS) break;
+      }
+      if (next.length >= MAX_COMBOS) break;
     }
+    combinations = next;
+    if (combinations.length >= MAX_COMBOS) break;
   }
-  return min;
+  return combinations.map((entries) => getVariantPrice(product, Object.fromEntries(entries)));
 }
 
-// true si algún precio de variante difiere del precio base efectivo, lo que
+// Precio mínimo efectivo realmente alcanzable entre las opciones del producto.
+// Sirve para el "Desde RD$ X" de las tarjetas del catálogo.
+export function getProductMinVariantPrice(product) {
+  const samples = getVariantPriceSamples(product);
+  return samples.length ? Math.min(...samples) : getEffectivePrice(product);
+}
+
+// true si hay precios de variantes que difieren del precio base efectivo, lo que
 // justifica mostrar "Desde ..." en la tarjeta del catálogo.
 export function hasVariantPrices(product) {
   const base = getEffectivePrice(product);
-  const map = product && product.precios_atributos;
-  if (!map || typeof map !== 'object') return false;
-
-  for (const group of Object.values(map)) {
-    if (!group || typeof group !== 'object') continue;
-    for (const raw of Object.values(group)) {
-      const price = Number(raw);
-      if (Number.isFinite(price) && price > 0 && price !== base) return true;
-    }
-  }
-  return false;
+  return getVariantPriceSamples(product).some((price) => price !== base);
 }
 
-// Precio a mostrar en la tarjeta del catálogo: el mínimo entre el precio base
-// efectivo y los precios de variante.
+// Precio a mostrar en la tarjeta del catálogo: el mínimo real entre variantes.
 export function getProductDisplayPrice(product) {
   return getProductMinVariantPrice(product);
 }
