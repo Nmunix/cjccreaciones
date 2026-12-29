@@ -117,15 +117,6 @@ export default function HeroCarousel({ slides = [] }) {
                 </div>
 
                 <div className={`order-2 flex flex-col justify-center p-6 sm:p-8 md:order-1 md:py-10 lg:py-14 ${count > 1 ? 'md:pr-10 md:pl-16 lg:pr-12 lg:pl-20' : 'md:px-10 lg:px-14'}`}>
-                  <div className="mb-3 inline-flex w-fit items-center gap-2 rounded-full border border-brand-lavender-border bg-white px-3 py-1 text-[11px] font-medium tracking-wider text-gray-600 uppercase">
-                    <span className="h-1.5 w-1.5 rounded-full bg-brand-pink" aria-hidden="true" />
-                    <span>
-                      {isService
-                        ? 'Servicio destacado'
-                        : `Destacado${slide.categoria ? ` · ${slide.categoria}` : ''}`}
-                    </span>
-                  </div>
-
                   <h2 className="text-2xl leading-tight font-semibold tracking-tight text-[#111827] sm:text-3xl lg:text-4xl">
                     {isService ? (
                       <Link
