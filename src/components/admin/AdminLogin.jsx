@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ArrowLeft, Eye, EyeOff } from 'lucide-react';
-import { Link } from 'react-router';
 import { supabase } from '../../lib/supabase.js';
+import BackButton from '../BackButton.jsx';
 import BrandLogo from '../BrandLogo.jsx';
 
 export default function AdminLogin() {
@@ -120,13 +120,10 @@ export default function AdminLogin() {
 
 
         <div className="mt-5 border-t border-gray-100 pt-4 text-center">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-500 transition-colors hover:text-[#111827]"
-          >
+          <BackButton className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-500 transition-colors hover:text-[#111827]">
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            Volver al catálogo
-          </Link>
+            Volver atrás
+          </BackButton>
         </div>
       </div>
     </main>
